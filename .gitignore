@@ -17,10 +17,14 @@ htmlcov/
 .mypy_cache/
 .ruff_cache/
 
-# Generated reports
+# Generated reports & local history
 netpulse-report*.json
 netpulse-report*.md
 netpulse-report*.html
+netpulse-report*.txt
+*.db
+*.sqlite
+*.sqlite3
 
 # OS / IDE
 .DS_Store

@@ -35,6 +35,11 @@ try:
 except ImportError:
     run_bandwidth = None  # type: ignore[assignment]
 
+try:
+    from netpulse.checks.net_env import run_net_env
+except ImportError:
+    run_net_env = None  # type: ignore[assignment]
+
 _CHECK_IMPORT_SPECS: dict[str, tuple[str, str]] = {
     "wifi_link": ("netpulse.checks.wifi_link", "run_wifi_link"),
     "channel_scan": ("netpulse.checks.channel_scan", "run_channel_scan"),
@@ -42,6 +47,7 @@ _CHECK_IMPORT_SPECS: dict[str, tuple[str, str]] = {
     "internet_ping": ("netpulse.checks.ping_jitter", "run_internet_ping"),
     "bufferbloat": ("netpulse.checks.bufferbloat", "run_bufferbloat"),
     "traceroute": ("netpulse.checks.traceroute", "run_traceroute"),
+    "net_env": ("netpulse.checks.net_env", "run_net_env"),
     "dns_bench": ("netpulse.checks.dns_bench", "run_dns_bench"),
     "speed_test": ("netpulse.checks.speed_test", "run_speed_test"),
     "bandwidth": ("netpulse.checks.bandwidth", "run_bandwidth"),
@@ -56,6 +62,8 @@ CHECKS_MAP: dict[str, Callable[..., Any]] = {
 }
 if run_bufferbloat is not None:
     CHECKS_MAP["bufferbloat"] = run_bufferbloat
+if run_net_env is not None:
+    CHECKS_MAP["net_env"] = run_net_env
 if run_dns_bench is not None:
     CHECKS_MAP["dns_bench"] = run_dns_bench
 if run_speed_test is not None:
@@ -86,6 +94,7 @@ __all__ = [
     "run_gateway_ping",
     "run_internet_ping",
     "run_traceroute",
+    "run_net_env",
     "run_dns_bench",
     "run_speed_test",
     "run_bufferbloat",
