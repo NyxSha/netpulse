@@ -12,7 +12,7 @@ import urllib.request
 
 from netpulse.models import CheckResult
 
-_ENCODINGS = tuple(dict.fromkeys(("utf-8", locale.getpreferredencoding(False) or "utf-8", "cp437")))
+_ENCODINGS = tuple(dict.fromkeys(("utf-8", locale.getpreferredencoding(False) or "utf-8", "gb18030", "cp437")))
 _CREATE_NO_WINDOW = getattr(subprocess, "CREATE_NO_WINDOW", 0)
 _USER_AGENT = "NetPulse/0.1"
 # Cloudflare's speed endpoint rejects requests > 10 MB with HTTP 403.
@@ -20,7 +20,7 @@ _LOAD_URL = "https://speed.cloudflare.com/__down?bytes=10000000"
 _MAX_LOAD_SECONDS = 8.0
 
 _PING_RTT_RES = (
-    re.compile(r"time\s*([=<])\s*(\d+(?:[.,]\d+)?)\s*ms", re.IGNORECASE),
+    re.compile(r"(?:time|时间)\s*([=<])\s*(\d+(?:[.,]\d+)?)\s*ms", re.IGNORECASE),
     re.compile(r"([=<])\s*(\d+(?:[.,]\d+)?)\s*ms", re.IGNORECASE),
     re.compile(r"(\d+(?:[.,]\d+)?)\s*ms", re.IGNORECASE),
 )

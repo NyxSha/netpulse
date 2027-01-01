@@ -14,131 +14,257 @@
     { id: "bandwidth", name: "Background Traffic", default_enabled: true },
   ];
 
-  const TEXT = {
-    subtitle: "Local Network & Wi-Fi Bottleneck Diagnostics",
-    exportLabel: "Export",
-    quickRun: "Quick Run",
-    runAll: "Run All",
-    runSelected: "Run Selected",
-    runningBtn: "Running...",
-    selectorTitle: "Diagnostic Modules",
-    selectAll: "All",
-    clearAll: "Clear",
-    preparing: "Preparing...",
-    runningCheck: "Running",
-    completed: "Diagnostics completed",
-    runFailed: "Diagnostics failed with an error",
-    sseDisconnected: "Live stream disconnected. Please try again.",
-    apiError: "Server error",
-    noChecksSelected: "Please select at least one module to run.",
-    emptyTitle: "Ready to diagnose your network",
-    emptyDesc:
-      "Launch a run to analyze Wi-Fi link quality, channel overlap, latency/jitter, bufferbloat, traceroute, DNS, speed, and background traffic.",
-    scoreLabel: "Network Score",
-    heroEyebrow: "Summary",
-    findingsTitle: "Findings & Recommendations",
-    noFindings: "No significant bottlenecks detected. Your connection looks healthy.",
-    recommendation: "Recommendation",
-    cardsTitle: "Module Details",
-    cardsSubtitle: "Live telemetry",
-    footer: "NetPulse — 100% local, zero external dependencies.",
-    host: "Host",
-    os: "OS",
-    time: "Time",
-    checksCount: "Modules",
-    waiting: "Waiting...",
-    inProgress: "Measuring...",
-    noData: "No additional metrics reported for this module.",
-    status: {
-      ok: "OK",
-      warn: "WARN",
-      fail: "FAIL",
-      error: "ERROR",
-      skipped: "SKIPPED",
-      running: "RUNNING",
-      pending: "PENDING",
+  const I18N = {
+    en: {
+      subtitle: "Local Network & Wi-Fi Bottleneck Diagnostics",
+      exportLabel: "Export",
+      quickRun: "Quick Run",
+      runAll: "Run All",
+      runSelected: "Run Selected",
+      runningBtn: "Running...",
+      selectorTitle: "Diagnostic Modules",
+      selectAll: "All",
+      clearAll: "Clear",
+      preparing: "Preparing...",
+      runningCheck: "Running",
+      completed: "Diagnostics completed",
+      runFailed: "Diagnostics failed with an error",
+      sseDisconnected: "Live stream disconnected. Please try again.",
+      apiError: "Server error",
+      noChecksSelected: "Please select at least one module to run.",
+      emptyTitle: "Ready to diagnose your network",
+      emptyDesc:
+        "Launch a run to analyze Wi-Fi link quality, channel overlap, latency/jitter, bufferbloat, traceroute, DNS, speed, and background traffic.",
+      scoreLabel: "Network Score",
+      heroEyebrow: "Summary",
+      findingsTitle: "Findings & Recommendations",
+      noFindings: "No significant bottlenecks detected. Your connection looks healthy.",
+      recommendation: "Recommendation",
+      cardsTitle: "Module Details",
+      cardsSubtitle: "Live telemetry",
+      footer: "NetPulse — 100% local, zero external dependencies.",
+      host: "Host",
+      os: "OS",
+      time: "Time",
+      checksCount: "Modules",
+      waiting: "Waiting...",
+      inProgress: "Measuring...",
+      noData: "No additional metrics reported for this module.",
+      status: {
+        ok: "OK",
+        warn: "WARN",
+        fail: "FAIL",
+        error: "ERROR",
+        skipped: "SKIPPED",
+        running: "RUNNING",
+        pending: "PENDING",
+      },
+      severity: {
+        high: "HIGH",
+        medium: "MEDIUM",
+        low: "LOW",
+        info: "INFO",
+      },
+      checkNames: {
+        wifi_link: "Wi-Fi Link",
+        channel_scan: "Channel Overlap",
+        gateway_ping: "Gateway Ping & Jitter",
+        internet_ping: "Internet Ping",
+        bufferbloat: "Bufferbloat",
+        traceroute: "Traceroute",
+        dns_bench: "DNS Benchmark",
+        speed_test: "Speed Test",
+        bandwidth: "Background Traffic",
+      },
+      labels: {
+        band: "Band",
+        channel: "Channel",
+        width: "Width",
+        signal: "Signal",
+        rssi: "Est. RSSI",
+        rx: "Rx Rate",
+        tx: "Tx Rate",
+        adapter: "Adapter",
+        radio: "Radio",
+        state: "State",
+        ssid: "SSID",
+        bssid: "BSSID",
+        currentCh: "Current Ch",
+        recommendedCh: "Recommended",
+        coChannel: "Co-Channel",
+        adjacent: "Adjacent",
+        networksFound: "Networks Found",
+        showNetworks: "Show nearby networks",
+        noNetworks: "No networks discovered in scan.",
+        target: "Target",
+        min: "Min",
+        avg: "Avg",
+        max: "Max",
+        jitter: "Jitter",
+        loss: "Loss",
+        spikes: "Spikes",
+        idle: "Idle",
+        loaded: "Loaded",
+        delta: "Delta",
+        grade: "Grade",
+        hop: "#",
+        ip: "IP / Node",
+        latency: "Latency",
+        bar: "Bar",
+        tag: "Tag",
+        timeout: "* timeout",
+        routerTag: "Router",
+        ispTag: "ISP",
+        jumpTag: "Jump",
+        routerMs: "Router",
+        ispMs: "ISP Entry",
+        maxJump: "Max Jump",
+        server: "DNS Server",
+        fastest: "Fastest",
+        system: "System",
+        failures: "err",
+        download: "Download",
+        upload: "Upload",
+        ttfb: "TTFB",
+        downRate: "Download",
+        upRate: "Upload",
+        iface: "Interface",
+        sampleWindow: "Window",
+        topProcs: "Top Processes by Connections",
+        noProcs: "No active external TCP connections found.",
+        conns: "conns",
+        current: "current",
+        best: "best",
+        payload: "Payload",
+      },
     },
-    severity: {
-      high: "HIGH",
-      medium: "MEDIUM",
-      low: "LOW",
-      info: "INFO",
-    },
-    checkNames: {
-      wifi_link: "Wi-Fi Link",
-      channel_scan: "Channel Overlap",
-      gateway_ping: "Gateway Ping & Jitter",
-      internet_ping: "Internet Ping",
-      bufferbloat: "Bufferbloat",
-      traceroute: "Traceroute",
-      dns_bench: "DNS Benchmark",
-      speed_test: "Speed Test",
-      bandwidth: "Background Traffic",
-    },
-    labels: {
-      band: "Band",
-      channel: "Channel",
-      width: "Width",
-      signal: "Signal",
-      rssi: "Est. RSSI",
-      rx: "Rx Rate",
-      tx: "Tx Rate",
-      adapter: "Adapter",
-      radio: "Radio",
-      state: "State",
-      ssid: "SSID",
-      bssid: "BSSID",
-      currentCh: "Current Ch",
-      recommendedCh: "Recommended",
-      coChannel: "Co-Channel",
-      adjacent: "Adjacent",
-      networksFound: "Networks Found",
-      showNetworks: "Show nearby networks",
-      noNetworks: "No networks discovered in scan.",
-      target: "Target",
-      min: "Min",
-      avg: "Avg",
-      max: "Max",
-      jitter: "Jitter",
-      loss: "Loss",
-      spikes: "Spikes",
-      idle: "Idle",
-      loaded: "Loaded",
-      delta: "Delta",
-      grade: "Grade",
-      hop: "#",
-      ip: "IP / Node",
-      latency: "Latency",
-      bar: "Bar",
-      tag: "Tag",
-      timeout: "* timeout",
-      routerTag: "Router",
-      ispTag: "ISP",
-      jumpTag: "Jump",
-      routerMs: "Router",
-      ispMs: "ISP Entry",
-      maxJump: "Max Jump",
-      server: "DNS Server",
-      fastest: "Fastest",
-      system: "System",
-      failures: "err",
-      download: "Download",
-      upload: "Upload",
-      ttfb: "TTFB",
-      downRate: "Download",
-      upRate: "Upload",
-      iface: "Interface",
-      sampleWindow: "Window",
-      topProcs: "Top Processes by Connections",
-      noProcs: "No active external TCP connections found.",
-      conns: "conns",
-      current: "current",
-      best: "best",
-      payload: "Payload",
+    zh: {
+      subtitle: "本地网络与 Wi-Fi 瓶颈诊断",
+      exportLabel: "导出",
+      quickRun: "快速测试",
+      runAll: "运行全部",
+      runSelected: "运行所选",
+      runningBtn: "运行中...",
+      selectorTitle: "诊断模块",
+      selectAll: "全选",
+      clearAll: "清空",
+      preparing: "正在准备...",
+      runningCheck: "正在运行",
+      completed: "诊断完成",
+      runFailed: "诊断过程中发生错误",
+      sseDisconnected: "实时流连接已断开，请重试。",
+      apiError: "服务器错误",
+      noChecksSelected: "请至少选择一个诊断模块。",
+      emptyTitle: "准备诊断您的网络",
+      emptyDesc:
+        "开始测试以分析 Wi-Fi 连接质量、信道重叠、延迟/抖动、缓冲膨胀、路由追踪、DNS、速度与后台流量。",
+      scoreLabel: "网络评分",
+      heroEyebrow: "诊断摘要",
+      findingsTitle: "发现的问题与建议",
+      noFindings: "未检测到明显瓶颈，您的网络连接状态良好。",
+      recommendation: "建议",
+      cardsTitle: "模块详情",
+      cardsSubtitle: "实时遥测数据",
+      footer: "NetPulse — 100% 本地运行，零外部依赖。",
+      host: "主机",
+      os: "系统",
+      time: "时间",
+      checksCount: "模块数",
+      waiting: "等待中...",
+      inProgress: "正在测量...",
+      noData: "此模块暂无额外指标。",
+      status: {
+        ok: "正常",
+        warn: "警告",
+        fail: "故障",
+        error: "错误",
+        skipped: "跳过",
+        running: "运行中",
+        pending: "等待中",
+      },
+      severity: {
+        high: "高",
+        medium: "中",
+        low: "低",
+        info: "信息",
+      },
+      checkNames: {
+        wifi_link: "Wi-Fi 连接",
+        channel_scan: "信道重叠",
+        gateway_ping: "网关延迟与抖动",
+        internet_ping: "互联网 Ping",
+        bufferbloat: "缓冲膨胀",
+        traceroute: "路由追踪",
+        dns_bench: "DNS 基准测试",
+        speed_test: "速度测试",
+        bandwidth: "后台流量",
+      },
+      labels: {
+        band: "频段",
+        channel: "信道",
+        width: "频宽",
+        signal: "信号",
+        rssi: "估算 RSSI",
+        rx: "接收速率",
+        tx: "传输速率",
+        adapter: "网卡",
+        radio: "无线电",
+        state: "状态",
+        ssid: "SSID",
+        bssid: "BSSID",
+        currentCh: "当前信道",
+        recommendedCh: "推荐信道",
+        coChannel: "同频干扰",
+        adjacent: "邻频干扰",
+        networksFound: "发现网络",
+        showNetworks: "显示附近网络",
+        noNetworks: "扫描未发现附近网络。",
+        target: "目标",
+        min: "最小",
+        avg: "平均",
+        max: "最大",
+        jitter: "抖动",
+        loss: "丢包",
+        spikes: "尖峰",
+        idle: "空闲",
+        loaded: "负载",
+        delta: "增量",
+        grade: "评级",
+        hop: "#",
+        ip: "IP / 节点",
+        latency: "延迟",
+        bar: "图示",
+        tag: "标签",
+        timeout: "* 超时",
+        routerTag: "路由器",
+        ispTag: "运营商",
+        jumpTag: "跃升",
+        routerMs: "路由器",
+        ispMs: "运营商入口",
+        maxJump: "最大跃升",
+        server: "DNS 服务器",
+        fastest: "最快",
+        system: "系统",
+        failures: "失败",
+        download: "下载",
+        upload: "上传",
+        ttfb: "TTFB",
+        downRate: "下载速率",
+        upRate: "上传速率",
+        iface: "接口",
+        sampleWindow: "采样",
+        topProcs: "连接数最多的进程",
+        noProcs: "未发现活跃的外部 TCP 连接。",
+        conns: "连接",
+        current: "当前",
+        best: "推荐",
+        payload: "载荷",
+      },
     },
   };
 
   const state = {
+    lang: loadLang(),
     availableChecks: FALLBACK_CHECKS.slice(),
     selectedIds: new Set(FALLBACK_CHECKS.map((c) => c.id)),
     runId: null,
@@ -158,6 +284,7 @@
 
   const el = {
     brandSubtitle: document.getElementById("brand-subtitle"),
+    langToggle: document.getElementById("lang-toggle"),
     exportLabel: document.getElementById("export-label"),
     exportJson: document.getElementById("export-json"),
     exportMd: document.getElementById("export-md"),
@@ -200,8 +327,25 @@
     footerText: document.getElementById("footer-text"),
   };
 
+  function loadLang() {
+    try {
+      const saved = window.localStorage.getItem("netpulse_lang");
+      return saved === "zh" ? "zh" : "en";
+    } catch {
+      return "en";
+    }
+  }
+
+  function saveLang(lang) {
+    try {
+      window.localStorage.setItem("netpulse_lang", lang);
+    } catch {
+      // Ignore storage errors in private browsing.
+    }
+  }
+
   function t() {
-    return TEXT;
+    return I18N[state.lang] || I18N.en;
   }
 
   function checkLabel(id, fallbackName) {
@@ -239,7 +383,7 @@
     const date = new Date(isoStr);
     if (Number.isNaN(date.getTime())) return String(isoStr);
     try {
-      return date.toLocaleString("en-US", {
+      return date.toLocaleString(state.lang === "zh" ? "zh-CN" : "en-US", {
         hour12: false,
       });
     } catch {
@@ -834,7 +978,7 @@
 
   function renderStaticText() {
     const dict = t();
-    document.documentElement.lang = "en";
+    document.documentElement.lang = state.lang === "zh" ? "zh-CN" : "en";
     el.brandSubtitle.textContent = dict.subtitle;
     el.exportLabel.textContent = dict.exportLabel;
     el.btnQuickLabel.textContent = state.running ? dict.runningBtn : dict.quickRun;
@@ -856,6 +1000,11 @@
     el.cardsTitle.textContent = dict.cardsTitle;
     el.cardsSubtitle.textContent = dict.cardsSubtitle;
     el.footerText.textContent = dict.footer;
+
+    const langPills = el.langToggle.querySelectorAll(".lang-pill");
+    langPills.forEach((pill) => {
+      pill.classList.toggle("active", pill.dataset.lang === state.lang);
+    });
   }
 
   function renderCheckPills() {
@@ -1242,6 +1391,13 @@
   }
 
   /* -------- Event Listeners -------- */
+
+  el.langToggle.addEventListener("click", () => {
+    state.lang = state.lang === "zh" ? "en" : "zh";
+    saveLang(state.lang);
+    if (state.progressPhase === "done") state.progressMessage = t().completed;
+    renderAll();
+  });
 
   el.checkPills.addEventListener("click", (ev) => {
     const btn = ev.target.closest("[data-check-id]");

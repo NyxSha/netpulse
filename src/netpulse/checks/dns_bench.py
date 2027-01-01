@@ -30,10 +30,10 @@ DEFAULT_DOMAINS: list[str] = [
     "mozilla.org",
 ]
 
-_ENCODINGS = tuple(dict.fromkeys(("utf-8", locale.getpreferredencoding(False) or "utf-8", "cp437")))
+_ENCODINGS = tuple(dict.fromkeys(("utf-8", locale.getpreferredencoding(False) or "utf-8", "gb18030", "cp437")))
 _CREATE_NO_WINDOW = getattr(subprocess, "CREATE_NO_WINDOW", 0)
 _IPV4_RE = re.compile(r"\b(?:\d{1,3}\.){3}\d{1,3}\b")
-_DNS_HEADER_RE = re.compile(r"dns\s+servers", re.IGNORECASE)
+_DNS_HEADER_RE = re.compile(r"(?:dns\s+servers|dns\s*服务器)", re.IGNORECASE)
 
 
 def _decode_output(raw: bytes | str | None) -> str:

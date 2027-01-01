@@ -186,6 +186,30 @@ body {
   color: var(--text-secondary);
 }
 
+.btn-lang {
+  padding: 0 10px;
+  gap: 4px;
+  font-size: 12px;
+}
+
+.lang-pill {
+  padding: 2px 5px;
+  border-radius: 4px;
+  font-weight: 700;
+  color: var(--text-muted);
+  transition: color 0.15s ease, background 0.15s ease;
+}
+
+.lang-pill.active {
+  color: var(--accent);
+  background: var(--accent-dim);
+}
+
+.lang-sep {
+  color: var(--text-muted);
+  opacity: 0.6;
+}
+
 .btn:focus-visible,
 .btn-link:focus-visible,
 .check-pill:focus-visible {

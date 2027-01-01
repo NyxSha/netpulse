@@ -11,7 +11,7 @@ from typing import Any
 
 from netpulse.models import CheckResult
 
-_ENCODINGS = tuple(dict.fromkeys(("utf-8", locale.getpreferredencoding(False) or "utf-8", "cp437")))
+_ENCODINGS = tuple(dict.fromkeys(("utf-8", locale.getpreferredencoding(False) or "utf-8", "gb18030", "cp437")))
 _CREATE_NO_WINDOW = getattr(subprocess, "CREATE_NO_WINDOW", 0)
 
 _SSID_HEADER_RE = re.compile(r"^\s*SSID\s+\d+\s*:\s*(.*)$", re.IGNORECASE)
@@ -22,6 +22,11 @@ _BSSID_FIELD_MAP: dict[str, str] = {
     "radio type": "radio_type",
     "band": "band",
     "channel": "channel",
+    # Simplified Chinese
+    "信号": "signal_pct",
+    "无线电类型": "radio_type",
+    "波段": "band",
+    "频道": "channel",
 }
 
 _CANDIDATES_24GHZ = (1, 6, 11)
@@ -30,6 +35,7 @@ _CANDIDATES_5GHZ = (36, 40, 44, 48, 149, 153, 157, 161)
 _NO_INTERFACE_MARKERS = (
     "no wireless interface",
     "wireless autoconfig service",
+    "系统上没有无线接口",
 )
 
 

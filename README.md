@@ -6,12 +6,15 @@
 ![Dependencies None](https://img.shields.io/badge/dependencies-zero-22c55e)
 ![License MIT](https://img.shields.io/badge/license-MIT-blue)
 
+English | [简体中文](README.zh-CN.md)
+
 **Zero-dependency Windows Wi-Fi and home network bottleneck diagnostics with a CLI and local Web UI.**
 
 NetPulse pinpoints *where* your internet feels slow — separating Wi-Fi radio/link limits, nearby channel congestion, local router latency spikes, bufferbloat under load, ISP routing hops, slow DNS resolvers, throughput caps, and background processes — using only the Python standard library and built-in Windows utilities.
 
 - **100% Python stdlib** — no third-party packages, no Electron, no npm build step.
 - **9 focused diagnostic probes** — covers the full path from your wireless adapter to upstream internet endpoints.
+- **English & Simplified Chinese** — parses both English and Simplified Chinese Windows CLI output (`netsh`, `ping`, `tracert`, `ipconfig`) and ships a Web UI **EN / 中文** toggle (English by default).
 - **Actionable grading** — scores your connection `0–100` (`A`–`F`), ranks root causes by severity, and exports clean **JSON**, **Markdown**, and standalone printable **HTML** reports.
 - **Offline-first Web Dashboard** — launches a local dark-mode dashboard with live Server-Sent Events (SSE) progress and inline SVG visualizations.
 
@@ -122,6 +125,7 @@ netpulse ui --host 127.0.0.1 --port 8765 --no-open
 ```
 
 Web UI highlights:
+- **Built-in EN / 中文 toggle** in the top bar (defaults to English, persisted in `localStorage`).
 - **Live Server-Sent Events (SSE)** progress bar and per-module telemetry cards (signal meter, channel bar chart, RTT sparklines, bufferbloat delta bars, hop table, DNS comparison bars, speed tiles, top TCP processes).
 - **Selectable check pills** + **Quick Run** / **Run All** buttons.
 - **One-click report downloads** in JSON, Markdown, and HTML.

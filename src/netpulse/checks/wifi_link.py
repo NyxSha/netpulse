@@ -10,7 +10,7 @@ from typing import Any
 
 from netpulse.models import CheckResult
 
-_ENCODINGS = tuple(dict.fromkeys(("utf-8", locale.getpreferredencoding(False) or "utf-8", "cp437")))
+_ENCODINGS = tuple(dict.fromkeys(("utf-8", locale.getpreferredencoding(False) or "utf-8", "gb18030", "cp437")))
 _CREATE_NO_WINDOW = getattr(subprocess, "CREATE_NO_WINDOW", 0)
 
 _KEY_MAP: dict[str, str] = {
@@ -26,15 +26,26 @@ _KEY_MAP: dict[str, str] = {
     "receive rate (mbps)": "rx_mbps",
     "transmit rate (mbps)": "tx_mbps",
     "signal": "signal_pct",
+    # Simplified Chinese
+    "名称": "name",
+    "说明": "description",
+    "状态": "state",
+    "无线电类型": "radio_type",
+    "波段": "band",
+    "频道": "channel",
+    "接收速率 (mbps)": "rx_mbps",
+    "传输速率 (mbps)": "tx_mbps",
+    "信号": "signal_pct",
 }
 
 _NO_INTERFACE_MARKERS = (
     "no wireless interface",
     "wireless autoconfig service",
+    "系统上没有无线接口",
 )
 
-_CONNECTED_STATES = ("connected",)
-_DISCONNECTED_STATES = ("disconnected",)
+_CONNECTED_STATES = ("connected", "已连接")
+_DISCONNECTED_STATES = ("disconnected", "已断开连接", "未连接")
 
 
 def _decode_bytes(raw: bytes) -> str:

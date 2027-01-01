@@ -84,6 +84,37 @@ There is 1 interface on the system:
         parsed = parse_wifi_interface("There is no wireless interface on the system.")
         self.assertEqual(parsed["state"], "no_adapter")
 
+        zh = parse_wifi_interface("系统上没有无线接口。")
+        self.assertEqual(zh["state"], "no_adapter")
+
+    def test_chinese_wifi_interface(self) -> None:
+        sample = """
+系统上有 1 个接口:
+
+    名称                   : WLAN
+    说明                   : Intel(R) Wi-Fi 6 AX201 160MHz
+    状态                   : 已连接
+    SSID                   : HomeFiber_5G
+    BSSID                  : 11:22:33:44:55:66
+    无线电类型             : 802.11ax
+    波段                   : 5 GHz
+    频道                   : 36
+    接收速率 (Mbps)        : 1201
+    传输速率 (Mbps)        : 866.7
+    信号                   : 92%
+"""
+        parsed = parse_wifi_interface(sample)
+        self.assertEqual(parsed["adapter"], "Intel(R) Wi-Fi 6 AX201 160MHz")
+        self.assertEqual(parsed["state"], "已连接")
+        self.assertEqual(parsed["ssid"], "HomeFiber_5G")
+        self.assertEqual(parsed["radio_type"], "802.11ax")
+        self.assertEqual(parsed["band"], "5 GHz")
+        self.assertEqual(parsed["channel"], 36)
+        self.assertEqual(parsed["est_width_mhz"], 80)
+        self.assertEqual(parsed["rx_mbps"], 1201.0)
+        self.assertAlmostEqual(parsed["tx_mbps"], 866.7)
+        self.assertEqual(parsed["signal_pct"], 92)
+
 
 class TestChannelScanParser(unittest.TestCase):
     def test_english_multi_bssid_scan(self) -> None:
@@ -159,6 +190,36 @@ SSID 2 : Router_24
         self.assertEqual(nets[1]["channel"], 1)
         self.assertEqual(nets[1]["band"], "2.4 GHz")
 
+    def test_chinese_channel_scan(self) -> None:
+        sample = """
+接口名称 : WLAN
+当前有 2 个网络可见。
+
+SSID 1 : Neighbor_5G
+    网络类型                : 结构
+    BSSID 1                 : 00:11:22:33:44:55
+         信号               : 78%
+         无线电类型         : 802.11ac
+         波段               : 5 GHz
+         频道               : 44
+
+SSID 2 : Home_24
+    BSSID 1                 : 66:77:88:99:aa:bb
+         信号               : 55%
+         无线电类型         : 802.11n
+         波段               : 2.4 GHz
+         频道               : 6
+"""
+        nets = parse_channel_scan(sample)
+        self.assertEqual(len(nets), 2)
+        self.assertEqual(nets[0]["ssid"], "Neighbor_5G")
+        self.assertEqual(nets[0]["signal_pct"], 78)
+        self.assertEqual(nets[0]["channel"], 44)
+        self.assertEqual(nets[0]["band"], "5 GHz")
+        self.assertEqual(nets[1]["ssid"], "Home_24")
+        self.assertEqual(nets[1]["channel"], 6)
+        self.assertEqual(nets[1]["band"], "2.4 GHz")
+
 
 class TestPingParser(unittest.TestCase):
     def test_english_ping_with_loss_and_spike(self) -> None:
@@ -203,6 +264,30 @@ Reply 1.1.1.1: size=32 rtt=15ms TTL=56
         self.assertEqual(stats["max_ms"], 15.0)
         self.assertEqual(stats["avg_ms"], 13.5)
         self.assertAlmostEqual(stats["jitter_ms"], 1.67)
+        self.assertEqual(stats["spikes"], 0)
+
+    def test_chinese_ping_output(self) -> None:
+        sample = """
+正在 Ping 1.1.1.1 具有 32 字节的数据:
+来自 1.1.1.1 的回复: 字节=32 时间=12ms TTL=56
+来自 1.1.1.1 的回复: 字节=32 时间=14ms TTL=56
+来自 1.1.1.1 的回复: 字节=32 时间=13ms TTL=56
+请求超时。
+来自 1.1.1.1 的回复: 字节=32 时间=15ms TTL=56
+
+1.1.1.1 的 Ping 统计信息:
+    数据包: 已发送 = 5，已接收 = 4，丢失 = 1 (20% 丢失)，
+往返行程的估计时间(以毫秒为单位):
+    最短 = 12ms，最长 = 15ms，平均 = 13ms
+"""
+        stats = parse_ping_output(sample)
+        self.assertEqual(stats["sent"], 5)
+        self.assertEqual(stats["received"], 4)
+        self.assertEqual(stats["loss_pct"], 20.0)
+        self.assertEqual(stats["samples_ms"], [12.0, 14.0, 13.0, 15.0])
+        self.assertEqual(stats["min_ms"], 12.0)
+        self.assertEqual(stats["max_ms"], 15.0)
+        self.assertEqual(stats["avg_ms"], 13.5)
         self.assertEqual(stats["spikes"], 0)
 
     def test_complete_packet_loss(self) -> None:
@@ -269,6 +354,23 @@ Trace complete.
         self.assertTrue(hops[2]["timeout"])
         self.assertEqual(hops[3]["ip"], "1.1.1.1")
         self.assertEqual(hops[3]["avg_ms"], 19.0)
+
+    def test_chinese_traceroute(self) -> None:
+        sample = """
+通过最多 12 个跃点跟踪到 1.1.1.1 的路由
+
+  1     1 ms     1 ms     2 ms  192.168.1.1
+  2     *        *        *     请求超时。
+  3    18 ms    19 ms    20 ms  1.1.1.1
+
+跟踪完成。
+"""
+        hops = parse_traceroute(sample)
+        self.assertEqual(len(hops), 3)
+        self.assertEqual(hops[0]["ip"], "192.168.1.1")
+        self.assertTrue(hops[1]["timeout"])
+        self.assertEqual(hops[2]["ip"], "1.1.1.1")
+        self.assertEqual(hops[2]["avg_ms"], 19.0)
 
 
 class TestDnsPacketCodec(unittest.TestCase):

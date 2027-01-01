@@ -115,11 +115,15 @@ class TestUiServer(unittest.TestCase):
         self.assertEqual(status, 200)
         self.assertIn("text/html", headers.get("content-type", ""))
         self.assertIn(b"NetPulse", body)
+        self.assertIn(b'lang="en"', body)
+        self.assertIn(b"lang-toggle", body)
 
         status, headers, body = self._request("GET", "/static/app.js")
         self.assertEqual(status, 200)
         self.assertIn("javascript", headers.get("content-type", ""))
-        self.assertIn(b"const TEXT =", body)
+        self.assertIn(b"I18N", body)
+        self.assertIn(b"en: {", body)
+        self.assertIn(b"zh: {", body)
 
         status, _headers, _body = self._request("GET", "/static/does-not-exist.js")
         self.assertEqual(status, 404)

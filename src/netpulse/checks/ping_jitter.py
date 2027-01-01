@@ -12,22 +12,22 @@ from typing import Any
 
 from netpulse.models import CheckResult
 
-_ENCODINGS = tuple(dict.fromkeys(("utf-8", locale.getpreferredencoding(False) or "utf-8", "cp437")))
+_ENCODINGS = tuple(dict.fromkeys(("utf-8", locale.getpreferredencoding(False) or "utf-8", "gb18030", "cp437")))
 _CREATE_NO_WINDOW = getattr(subprocess, "CREATE_NO_WINDOW", 0)
 
-_RTT_LABELED_RE = re.compile(r"time\s*[=<]\s*(\d+(?:[.,]\d+)?)\s*ms", re.IGNORECASE)
+_RTT_LABELED_RE = re.compile(r"(?:time|时间)\s*[=<]\s*(\d+(?:[.,]\d+)?)\s*ms", re.IGNORECASE)
 _RTT_GENERIC_RE = re.compile(r"(\d+(?:[.,]\d+)?)\s*ms", re.IGNORECASE)
 _SUMMARY_PACKETS_RE = re.compile(
-    r"Sent\s*=\s*(\d+).*?Received\s*=\s*(\d+)",
+    r"(?:Sent|已发送)\s*=\s*(\d+).*?(?:Received|已接收)\s*=\s*(\d+)",
     re.IGNORECASE,
 )
-_REPLY_HINT_RE = re.compile(r"\b(?:ttl=|reply\s+from|bytes=)", re.IGNORECASE)
+_REPLY_HINT_RE = re.compile(r"\b(?:ttl=|reply\s+from|bytes=)|来自|字节=", re.IGNORECASE)
 _SUMMARY_LINE_RE = re.compile(
-    r"(?:minimum|maximum|average|approximate|packets)",
+    r"(?:minimum|maximum|average|approximate|packets|最短|最长|平均|数据包)",
     re.IGNORECASE,
 )
 _TIMEOUT_LINE_RE = re.compile(
-    r"(?:timed\s+out|unreachable|general\s+failure)",
+    r"(?:timed\s+out|unreachable|general\s+failure|请求超时|无法访问|一般故障)",
     re.IGNORECASE,
 )
 _IPV4_RE = re.compile(r"\b((?:\d{1,3}\.){3}\d{1,3})\b")
@@ -92,7 +92,7 @@ def get_default_gateway() -> str | None:
         _, out = _run_command(["ipconfig"], timeout=8)
         for line in out.splitlines():
             low = line.lower()
-            if "default gateway" in low:
+            if "default gateway" in low or "默认网关" in low:
                 for match in _IPV4_RE.findall(line):
                     if _is_valid_gateway_ip(match):
                         return match

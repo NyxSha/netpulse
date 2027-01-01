@@ -10,13 +10,13 @@ from typing import Any
 
 from netpulse.models import CheckResult
 
-_ENCODINGS = tuple(dict.fromkeys(("utf-8", locale.getpreferredencoding(False) or "utf-8", "cp437")))
+_ENCODINGS = tuple(dict.fromkeys(("utf-8", locale.getpreferredencoding(False) or "utf-8", "gb18030", "cp437")))
 _CREATE_NO_WINDOW = getattr(subprocess, "CREATE_NO_WINDOW", 0)
 
 _HOP_LINE_RE = re.compile(r"^\s*(\d+)\s+(.+)$")
 _RTT_RE = re.compile(r"<?(\d+(?:[.,]\d+)?)\s*ms", re.IGNORECASE)
 _IPV4_RE = re.compile(r"\b((?:\d{1,3}\.){3}\d{1,3})\b")
-_TIMEOUT_TEXT_RE = re.compile(r"request\s+timed\s+out", re.IGNORECASE)
+_TIMEOUT_TEXT_RE = re.compile(r"(?:request\s+timed\s+out|请求超时)", re.IGNORECASE)
 
 
 def _decode_bytes(raw: bytes) -> str:
