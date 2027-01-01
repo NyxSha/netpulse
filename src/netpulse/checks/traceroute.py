@@ -1,0 +1,191 @@
+"""Short traceroute probe via `tracert -d`."""
+
+from __future__ import annotations
+
+import locale
+import re
+import subprocess
+import time
+from typing import Any
+
+from netpulse.models import CheckResult
+
+_ENCODINGS = tuple(dict.fromkeys(("utf-8", locale.getpreferredencoding(False) or "utf-8", "cp437")))
+_CREATE_NO_WINDOW = getattr(subprocess, "CREATE_NO_WINDOW", 0)
+
+_HOP_LINE_RE = re.compile(r"^\s*(\d+)\s+(.+)$")
+_RTT_RE = re.compile(r"<?(\d+(?:[.,]\d+)?)\s*ms", re.IGNORECASE)
+_IPV4_RE = re.compile(r"\b((?:\d{1,3}\.){3}\d{1,3})\b")
+_TIMEOUT_TEXT_RE = re.compile(r"request\s+timed\s+out", re.IGNORECASE)
+
+
+def _decode_bytes(raw: bytes) -> str:
+    for enc in _ENCODINGS:
+        try:
+            return raw.decode(enc)
+        except UnicodeDecodeError:
+            continue
+    return raw.decode("utf-8", errors="replace")
+
+
+def parse_traceroute(output: str) -> list[dict[str, Any]]:
+    """Parse Windows `tracert -d` output into structured hop dicts."""
+    hops: list[dict[str, Any]] = []
+
+    for line in output.splitlines():
+        match = _HOP_LINE_RE.match(line)
+        if not match:
+            continue
+
+        hop_num = int(match.group(1))
+        rest = match.group(2).strip()
+
+        # Skip non-hop lines that might begin with a number.
+        if "*" not in rest and "ms" not in rest.lower() and not _TIMEOUT_TEXT_RE.search(rest):
+            continue
+
+        rtts_ms = [round(float(val.replace(",", ".")), 2) for val in _RTT_RE.findall(rest)]
+        ip_match = _IPV4_RE.search(rest)
+        ip_addr = ip_match.group(1) if ip_match else None
+
+        is_timeout = len(rtts_ms) == 0 and (ip_addr is None or bool(_TIMEOUT_TEXT_RE.search(rest)) or "*" in rest)
+        avg_ms = round(sum(rtts_ms) / len(rtts_ms), 2) if rtts_ms else None
+
+        hops.append(
+            {
+                "hop": hop_num,
+                "ip": ip_addr,
+                "rtts_ms": rtts_ms,
+                "avg_ms": avg_ms,
+                "timeout": is_timeout,
+            }
+        )
+
+    return hops
+
+
+def run_traceroute(target: str = "1.1.1.1", max_hops: int = 12) -> CheckResult:
+    """Run a short numeric traceroute separating router, ISP entry, and upstream hops."""
+    t0 = time.perf_counter()
+    timeout = max(30, max_hops * 4)
+
+    try:
+        proc = subprocess.run(
+            ["tracert", "-d", "-h", str(max_hops), "-w", "1000", target],
+            capture_output=True,
+            timeout=timeout,
+            creationflags=_CREATE_NO_WINDOW,
+        )
+        out = _decode_bytes(proc.stdout or b"")
+        err = _decode_bytes(proc.stderr or b"")
+        output = out if out.strip() else err
+    except FileNotFoundError:
+        return CheckResult(
+            id="traceroute",
+            name="Traceroute",
+            status="skipped",
+            summary="tracert utility is not available on this system.",
+            metrics={"target": target, "hops": []},
+            duration_ms=int((time.perf_counter() - t0) * 1000),
+        )
+    except subprocess.TimeoutExpired:
+        return CheckResult(
+            id="traceroute",
+            name="Traceroute",
+            status="error",
+            summary=f"Traceroute to {target} timed out.",
+            metrics={"target": target, "hops": []},
+            error="tracert timed out",
+            duration_ms=int((time.perf_counter() - t0) * 1000),
+        )
+    except OSError as exc:
+        return CheckResult(
+            id="traceroute",
+            name="Traceroute",
+            status="error",
+            summary=f"Traceroute failed: {exc}",
+            metrics={"target": target, "hops": []},
+            error=str(exc),
+            duration_ms=int((time.perf_counter() - t0) * 1000),
+        )
+
+    duration_ms = int((time.perf_counter() - t0) * 1000)
+    hops = parse_traceroute(output)
+
+    router_ms: float | None = None
+    isp_entry_ms: float | None = None
+    max_jump_ms: float | None = None
+    max_jump_hop: int | None = None
+
+    for hop in hops:
+        if hop["hop"] == 1 and hop["avg_ms"] is not None:
+            router_ms = hop["avg_ms"]
+            break
+
+    for hop in hops:
+        if hop["hop"] == 2 and hop["avg_ms"] is not None:
+            isp_entry_ms = hop["avg_ms"]
+            break
+    if isp_entry_ms is None:
+        for hop in hops:
+            if hop["hop"] > 1 and hop["avg_ms"] is not None:
+                isp_entry_ms = hop["avg_ms"]
+                break
+
+    prev_avg: float | None = None
+    for hop in hops:
+        avg = hop["avg_ms"]
+        if avg is None:
+            continue
+        if prev_avg is not None:
+            jump = round(avg - prev_avg, 2)
+            if max_jump_ms is None or jump > max_jump_ms:
+                max_jump_ms = jump
+                max_jump_hop = hop["hop"]
+        prev_avg = avg
+
+    metrics: dict[str, Any] = {
+        "target": target,
+        "hops": hops,
+        "router_ms": router_ms,
+        "isp_entry_ms": isp_entry_ms,
+        "max_jump_ms": max_jump_ms,
+        "max_jump_hop": max_jump_hop,
+    }
+
+    if not hops:
+        return CheckResult(
+            id="traceroute",
+            name="Traceroute",
+            status="fail",
+            summary=f"No traceroute hops captured for {target}.",
+            metrics=metrics,
+            duration_ms=duration_ms,
+        )
+
+    status = "ok"
+    details: list[str] = []
+    if router_ms is not None and router_ms >= 10:
+        status = "warn"
+        details.append(f"High first-hop router latency: {router_ms:g} ms.")
+    if max_jump_ms is not None and max_jump_ms >= 40:
+        status = "warn"
+        details.append(f"Large latency jump of +{max_jump_ms:g} ms at hop {max_jump_hop}.")
+
+    parts = [f"{len(hops)} hop(s) to {target}"]
+    if router_ms is not None:
+        parts.append(f"router {router_ms:g} ms")
+    if isp_entry_ms is not None:
+        parts.append(f"ISP {isp_entry_ms:g} ms")
+    if max_jump_ms is not None and max_jump_hop is not None:
+        parts.append(f"max jump +{max_jump_ms:g} ms @ hop {max_jump_hop}")
+
+    return CheckResult(
+        id="traceroute",
+        name="Traceroute",
+        status=status,
+        summary=", ".join(parts),
+        metrics=metrics,
+        details=details,
+        duration_ms=duration_ms,
+    )

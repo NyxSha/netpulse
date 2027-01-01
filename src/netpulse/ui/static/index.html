@@ -1,0 +1,145 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <title>NetPulse — Network &amp; Wi-Fi Diagnostics</title>
+  <link rel="stylesheet" href="/static/styles.css">
+</head>
+<body>
+  <div class="app-shell">
+    <!-- Top Header -->
+    <header class="topbar">
+      <div class="brand">
+        <div class="brand-logo" aria-hidden="true">
+          <svg viewBox="0 0 32 32" width="24" height="24" fill="none">
+            <rect x="2" y="2" width="28" height="28" rx="8" stroke="currentColor" stroke-width="1.6" opacity="0.35"/>
+            <path d="M5 17h5l3-7 4.5 13 3.5-8 2 2h4" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"/>
+          </svg>
+        </div>
+        <div class="brand-text">
+          <h1>NetPulse</h1>
+          <p id="brand-subtitle" class="brand-subtitle">Local Network &amp; Wi-Fi Bottleneck Diagnostics</p>
+        </div>
+      </div>
+
+      <div class="topbar-actions">
+        <div class="export-group" role="group" aria-label="Export report">
+          <span id="export-label" class="export-label">Export</span>
+          <button id="export-json" class="btn btn-export" type="button" data-format="json" disabled>JSON</button>
+          <button id="export-md" class="btn btn-export" type="button" data-format="md" disabled>MD</button>
+          <button id="export-html" class="btn btn-export" type="button" data-format="html" disabled>HTML</button>
+        </div>
+
+        <button id="btn-quick" class="btn btn-secondary" type="button">
+          <span class="btn-icon" aria-hidden="true">
+            <svg viewBox="0 0 16 16" width="14" height="14" fill="currentColor"><path d="M9.5 1.5L3.5 9H8l-1.5 5.5L12.5 7H8l1.5-5.5z"/></svg>
+          </span>
+          <span id="btn-quick-label">Quick Run</span>
+        </button>
+
+        <button id="btn-run" class="btn btn-primary" type="button">
+          <span class="btn-icon" aria-hidden="true">
+            <svg viewBox="0 0 16 16" width="14" height="14" fill="currentColor"><path d="M4 2.75l9 5.25-9 5.25V2.75z"/></svg>
+          </span>
+          <span id="btn-run-label">Run All</span>
+        </button>
+      </div>
+    </header>
+
+    <!-- Selectable Check Pill Strip -->
+    <section class="selector-bar" aria-label="Diagnostic checks">
+      <div class="selector-header">
+        <span id="selector-title" class="selector-title">Diagnostic Modules</span>
+        <span id="selector-count" class="selector-count">0 / 0</span>
+        <button id="btn-select-all" class="btn-link" type="button">All</button>
+        <button id="btn-clear-all" class="btn-link" type="button">Clear</button>
+      </div>
+      <div id="check-pills" class="pill-strip"></div>
+    </section>
+
+    <!-- Error / Status Notice -->
+    <div id="error-banner" class="error-banner" role="alert" hidden></div>
+
+    <!-- Live Progress Bar -->
+    <section id="progress-panel" class="progress-panel" hidden aria-live="polite">
+      <div class="progress-top">
+        <div class="progress-active">
+          <span id="progress-dot" class="pulse-dot"></span>
+          <span id="progress-text">Preparing...</span>
+        </div>
+        <div class="progress-stats">
+          <span id="progress-count" class="mono">0 / 0</span>
+          <span id="progress-elapsed" class="mono muted">0.0s</span>
+        </div>
+      </div>
+      <div class="progress-track">
+        <div id="progress-fill" class="progress-fill" style="width: 0%"></div>
+      </div>
+    </section>
+
+    <!-- Empty State -->
+    <section id="empty-state" class="empty-state">
+      <div class="empty-icon" aria-hidden="true">
+        <svg viewBox="0 0 48 48" width="44" height="44" fill="none">
+          <path d="M7 18.5C16.8 9.2 31.2 9.2 41 18.5" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" opacity="0.35"/>
+          <path d="M13 25c6.4-6 15.6-6 22 0" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" opacity="0.6"/>
+          <path d="M19 31.2c3-2.9 7-2.9 10 0" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" opacity="0.85"/>
+          <circle cx="24" cy="37" r="2.6" fill="currentColor"/>
+        </svg>
+      </div>
+      <h2 id="empty-title">Ready to diagnose your network</h2>
+      <p id="empty-desc">Launch a run to analyze Wi-Fi link quality, channel overlap, latency/jitter, bufferbloat, traceroute, DNS, speed, and background traffic.</p>
+      <div class="empty-actions">
+        <button id="empty-run" class="btn btn-primary" type="button">Run All</button>
+        <button id="empty-quick" class="btn btn-secondary" type="button">Quick Run</button>
+      </div>
+    </section>
+
+    <!-- Summary Hero Card -->
+    <section id="hero-card" class="hero-card" hidden>
+      <div class="hero-main">
+        <div class="grade-wrap">
+          <div id="grade-badge" class="grade-badge grade-a">—</div>
+          <div class="score-block">
+            <div class="score-line">
+              <span id="score-value" class="score-value mono">—</span>
+              <span class="score-denom mono">/ 100</span>
+            </div>
+            <span id="score-label" class="score-label">Network Score</span>
+          </div>
+        </div>
+        <div class="hero-copy">
+          <div class="hero-eyebrow" id="hero-eyebrow">Summary</div>
+          <h2 id="hero-headline" class="hero-headline">—</h2>
+          <div id="hero-meta" class="meta-strip"></div>
+        </div>
+      </div>
+
+      <div id="findings-section" class="findings-section">
+        <div class="findings-header">
+          <h3 id="findings-title">Findings &amp; Recommendations</h3>
+          <span id="findings-count" class="count-pill mono">0</span>
+        </div>
+        <div id="findings-list" class="findings-list"></div>
+      </div>
+    </section>
+
+    <!-- Check Results Grid -->
+    <section id="results-section" class="results-section" hidden>
+      <div class="section-heading">
+        <h3 id="cards-title">Module Details</h3>
+        <span id="cards-subtitle" class="muted">Live telemetry</span>
+      </div>
+      <div id="cards-grid" class="cards-grid"></div>
+    </section>
+
+    <footer class="footer">
+      <span id="footer-text">NetPulse — 100% local, zero external dependencies.</span>
+      <span class="mono muted">v0.1.0</span>
+    </footer>
+  </div>
+
+  <script src="/static/app.js"></script>
+</body>
+</html>
