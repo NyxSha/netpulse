@@ -43,6 +43,19 @@ jobs:
         run: |
           pyinstaller --onefile --name "${{ matrix.artifact_name }}" --add-data "src/netpulse/ui/static${{ matrix.add_data_sep }}netpulse/ui/static" src/netpulse/__main__.py
 
+      - name: Smoke test binary (Windows)
+        if: matrix.os == 'windows-latest'
+        shell: pwsh
+        run: |
+          .\dist\${{ matrix.binary }} --version
+          .\dist\${{ matrix.binary }} list
+
+      - name: Smoke test binary (POSIX)
+        if: matrix.os != 'windows-latest'
+        run: |
+          ./dist/${{ matrix.binary }} --version
+          ./dist/${{ matrix.binary }} list
+
       - name: Generate SHA256 checksum (Windows)
         if: matrix.os == 'windows-latest'
         shell: pwsh
@@ -79,6 +92,8 @@ jobs:
       - name: Publish GitHub Release
         uses: softprops/action-gh-release@v2
         with:
+          name: NetPulse ${{ github.ref_name }}
+          generate_release_notes: true
           files: |
             dist/netpulse-windows-x64.exe
             dist/netpulse-windows-x64.exe.sha256

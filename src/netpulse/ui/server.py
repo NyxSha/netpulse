@@ -7,6 +7,7 @@ import json
 import mimetypes
 import queue
 import shutil
+import sys
 import threading
 import time
 import uuid
@@ -32,7 +33,17 @@ from netpulse.models import (
 from netpulse.runner import run_diagnostics
 from netpulse.watch import WatchSession
 
-STATIC_DIR = Path(__file__).resolve().parent / "static"
+
+def _resolve_static_dir() -> Path:
+    meipass = getattr(sys, "_MEIPASS", None)
+    if meipass:
+        bundled = Path(meipass) / "netpulse" / "ui" / "static"
+        if bundled.is_dir():
+            return bundled
+    return Path(__file__).resolve().parent / "static"
+
+
+STATIC_DIR = _resolve_static_dir()
 SERVER_VERSION = __version__
 MAX_STORED_RUNS = 50
 SSE_KEEPALIVE_SECONDS = 15.0
