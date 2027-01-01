@@ -1,150 +1,314 @@
 <!DOCTYPE html>
-<html lang="en">
+<html lang="en" data-theme="dark">
 <head>
-  <meta charset="UTF-8">
-  <meta name="viewport" content="width=device-width, initial-scale=1.0">
-  <title>NetPulse — Network &amp; Wi-Fi Diagnostics</title>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>NetPulse — Network &amp; Wi-Fi Diagnostics Instrument</title>
+  <meta name="description" content="Zero-dependency local Wi-Fi and home network bottleneck diagnostics with topology mapping, bidirectional bufferbloat, RF spectrum analyzer, live monitor, and history comparison.">
+  <link rel="icon" href="/favicon.svg" type="image/svg+xml">
   <link rel="stylesheet" href="/static/styles.css">
 </head>
 <body>
   <div class="app-shell">
-    <!-- Top Header -->
+    <!-- Top Command Bar -->
     <header class="topbar">
       <div class="brand">
         <div class="brand-logo" aria-hidden="true">
-          <svg viewBox="0 0 32 32" width="24" height="24" fill="none">
-            <rect x="2" y="2" width="28" height="28" rx="8" stroke="currentColor" stroke-width="1.6" opacity="0.35"/>
-            <path d="M5 17h5l3-7 4.5 13 3.5-8 2 2h4" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"/>
+          <svg viewBox="0 0 28 28" width="18" height="18" fill="none">
+            <path d="M3 14.5h4l2.4-6.5 3.6 13 3.2-9 2.2 2.5H25" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round"/>
           </svg>
         </div>
         <div class="brand-text">
-          <h1>NetPulse</h1>
-          <p id="brand-subtitle" class="brand-subtitle">Local Network &amp; Wi-Fi Bottleneck Diagnostics</p>
+          <div class="brand-title-row">
+            <h1>NetPulse</h1>
+            <span class="version-tag mono">v0.2.0</span>
+          </div>
+          <p id="brand-subtitle" class="brand-subtitle">Network &amp; Wi-Fi Bottleneck Diagnostics</p>
         </div>
       </div>
 
-      <div class="topbar-actions">
-        <button id="lang-toggle" class="btn btn-ghost btn-lang" type="button" title="Language / 语言">
+      <nav class="view-tabs" role="tablist" aria-label="Primary navigation">
+        <button id="tab-diagnose" class="nav-tab active" type="button" role="tab" aria-selected="true" data-view="diagnose">
+          <svg viewBox="0 0 16 16" width="14" height="14" fill="none" stroke="currentColor" stroke-width="1.6"><circle cx="8" cy="8" r="6"/><path d="M8 8l3-3" stroke-linecap="round"/></svg>
+          <span id="tab-diagnose-label">Diagnose</span>
+        </button>
+        <button id="tab-watch" class="nav-tab" type="button" role="tab" aria-selected="false" data-view="watch">
+          <svg viewBox="0 0 16 16" width="14" height="14" fill="none" stroke="currentColor" stroke-width="1.6"><path d="M1.5 8.5h3l1.8-4.5 2.4 8 1.8-3.5h4" stroke-linecap="round" stroke-linejoin="round"/></svg>
+          <span id="tab-watch-label">Live Monitor</span>
+          <span id="watch-live-dot" class="live-dot" hidden></span>
+        </button>
+        <button id="tab-history" class="nav-tab" type="button" role="tab" aria-selected="false" data-view="history">
+          <svg viewBox="0 0 16 16" width="14" height="14" fill="none" stroke="currentColor" stroke-width="1.6"><path d="M2.5 8a5.5 5.5 0 1 1 1.6 3.9" stroke-linecap="round"/><path d="M2.5 4.5v3.5H6M8 5v3l2 1.2" stroke-linecap="round" stroke-linejoin="round"/></svg>
+          <span id="tab-history-label">History</span>
+          <span id="history-badge" class="tab-count mono">0</span>
+        </button>
+      </nav>
+
+      <div class="topbar-utils">
+        <button id="privacy-toggle" class="icon-btn" type="button" title="Redact private info (SSID, BSSID, IP, hostname)" aria-pressed="false">
+          <svg viewBox="0 0 16 16" width="14" height="14" fill="none" stroke="currentColor" stroke-width="1.6"><path d="M8 1.8l5 2v4c0 3.3-2.1 5.6-5 6.5-2.9-.9-5-3.2-5-6.5v-4l5-2z" stroke-linejoin="round"/></svg>
+          <span id="privacy-label">Redact</span>
+        </button>
+
+        <button id="theme-toggle" class="icon-btn" type="button" title="Toggle Dark / Light theme" aria-label="Toggle theme">
+          <svg id="theme-icon-dark" viewBox="0 0 16 16" width="14" height="14" fill="none" stroke="currentColor" stroke-width="1.6"><path d="M13.5 9.8A5.8 5.8 0 0 1 6.2 2.5a5.8 5.8 0 1 0 7.3 7.3z" stroke-linejoin="round"/></svg>
+          <svg id="theme-icon-light" viewBox="0 0 16 16" width="14" height="14" fill="none" stroke="currentColor" stroke-width="1.6" hidden><circle cx="8" cy="8" r="3"/><path d="M8 1.5v1.6M8 12.9v1.6M1.5 8h1.6M12.9 8h1.6M3.4 3.4l1.1 1.1M11.5 11.5l1.1 1.1M12.6 3.4l-1.1 1.1M4.5 11.5l-1.1 1.1" stroke-linecap="round"/></svg>
+        </button>
+
+        <button id="lang-toggle" class="btn-lang" type="button" title="Language / Dil / 语言">
           <span class="lang-pill active" data-lang="en">EN</span>
-          <span class="lang-sep">/</span>
+          <span class="lang-pill" data-lang="tr">TR</span>
           <span class="lang-pill" data-lang="zh">中文</span>
-        </button>
-
-        <div class="export-group" role="group" aria-label="Export report">
-          <span id="export-label" class="export-label">Export</span>
-          <button id="export-json" class="btn btn-export" type="button" data-format="json" disabled>JSON</button>
-          <button id="export-md" class="btn btn-export" type="button" data-format="md" disabled>MD</button>
-          <button id="export-html" class="btn btn-export" type="button" data-format="html" disabled>HTML</button>
-        </div>
-
-        <button id="btn-quick" class="btn btn-secondary" type="button">
-          <span class="btn-icon" aria-hidden="true">
-            <svg viewBox="0 0 16 16" width="14" height="14" fill="currentColor"><path d="M9.5 1.5L3.5 9H8l-1.5 5.5L12.5 7H8l1.5-5.5z"/></svg>
-          </span>
-          <span id="btn-quick-label">Quick Run</span>
-        </button>
-
-        <button id="btn-run" class="btn btn-primary" type="button">
-          <span class="btn-icon" aria-hidden="true">
-            <svg viewBox="0 0 16 16" width="14" height="14" fill="currentColor"><path d="M4 2.75l9 5.25-9 5.25V2.75z"/></svg>
-          </span>
-          <span id="btn-run-label">Run All</span>
         </button>
       </div>
     </header>
 
-    <!-- Selectable Check Pill Strip -->
-    <section class="selector-bar" aria-label="Diagnostic checks">
-      <div class="selector-header">
-        <span id="selector-title" class="selector-title">Diagnostic Modules</span>
-        <span id="selector-count" class="selector-count">0 / 0</span>
-        <button id="btn-select-all" class="btn-link" type="button">All</button>
-        <button id="btn-clear-all" class="btn-link" type="button">Clear</button>
-      </div>
-      <div id="check-pills" class="pill-strip"></div>
-    </section>
-
     <!-- Error / Status Notice -->
-    <div id="error-banner" class="error-banner" role="alert" hidden></div>
+    <div id="error-banner" class="notice-banner notice-error" role="alert" hidden></div>
+    <div id="toast-banner" class="notice-banner notice-toast" role="status" hidden></div>
 
-    <!-- Live Progress Bar -->
-    <section id="progress-panel" class="progress-panel" hidden aria-live="polite">
-      <div class="progress-top">
-        <div class="progress-active">
-          <span id="progress-dot" class="pulse-dot"></span>
-          <span id="progress-text">Preparing...</span>
+    <!-- ==================== VIEW 1: DIAGNOSE ==================== -->
+    <main id="view-diagnose" class="view-panel">
+      <!-- Action & Profile Bar -->
+      <section class="command-strip">
+        <div class="profile-row" id="profile-pills" role="group" aria-label="Diagnostic profiles"></div>
+        <div class="run-actions">
+          <button id="btn-modules-toggle" class="btn btn-subtle" type="button" aria-expanded="false">
+            <span id="btn-modules-label">Modules</span>
+            <span id="selector-count" class="count-chip mono">10/10</span>
+          </button>
+
+          <button id="btn-quick" class="btn btn-secondary" type="button">
+            <svg viewBox="0 0 16 16" width="13" height="13" fill="currentColor" aria-hidden="true"><path d="M9.5 1.5L3.5 9H8l-1.5 5.5L12.5 7H8l1.5-5.5z"/></svg>
+            <span id="btn-quick-label">Quick</span>
+          </button>
+
+          <button id="btn-cancel" class="btn btn-danger" type="button" hidden>
+            <svg viewBox="0 0 16 16" width="13" height="13" fill="currentColor" aria-hidden="true"><rect x="3.5" y="3.5" width="9" height="9" rx="1.5"/></svg>
+            <span id="btn-cancel-label">Cancel</span>
+          </button>
+
+          <button id="btn-run" class="btn btn-primary" type="button">
+            <svg viewBox="0 0 16 16" width="13" height="13" fill="currentColor" aria-hidden="true"><path d="M4 2.75l9 5.25-9 5.25V2.75z"/></svg>
+            <span id="btn-run-label">Run Diagnostics</span>
+          </button>
         </div>
-        <div class="progress-stats">
-          <span id="progress-count" class="mono">0 / 0</span>
-          <span id="progress-elapsed" class="mono muted">0.0s</span>
-        </div>
-      </div>
-      <div class="progress-track">
-        <div id="progress-fill" class="progress-fill" style="width: 0%"></div>
-      </div>
-    </section>
+      </section>
 
-    <!-- Empty State -->
-    <section id="empty-state" class="empty-state">
-      <div class="empty-icon" aria-hidden="true">
-        <svg viewBox="0 0 48 48" width="44" height="44" fill="none">
-          <path d="M7 18.5C16.8 9.2 31.2 9.2 41 18.5" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" opacity="0.35"/>
-          <path d="M13 25c6.4-6 15.6-6 22 0" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" opacity="0.6"/>
-          <path d="M19 31.2c3-2.9 7-2.9 10 0" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" opacity="0.85"/>
-          <circle cx="24" cy="37" r="2.6" fill="currentColor"/>
-        </svg>
-      </div>
-      <h2 id="empty-title">Ready to diagnose your network</h2>
-      <p id="empty-desc">Launch a run to analyze Wi-Fi link quality, channel overlap, latency/jitter, bufferbloat, traceroute, DNS, speed, and background traffic.</p>
-      <div class="empty-actions">
-        <button id="empty-run" class="btn btn-primary" type="button">Run All</button>
-        <button id="empty-quick" class="btn btn-secondary" type="button">Quick Run</button>
-      </div>
-    </section>
-
-    <!-- Summary Hero Card -->
-    <section id="hero-card" class="hero-card" hidden>
-      <div class="hero-main">
-        <div class="grade-wrap">
-          <div id="grade-badge" class="grade-badge grade-a">—</div>
-          <div class="score-block">
-            <div class="score-line">
-              <span id="score-value" class="score-value mono">—</span>
-              <span class="score-denom mono">/ 100</span>
-            </div>
-            <span id="score-label" class="score-label">Network Score</span>
+      <!-- Collapsible Module Selector -->
+      <section id="selector-bar" class="selector-drawer" hidden>
+        <div class="selector-header">
+          <span id="selector-title" class="micro-label">Select Diagnostic Modules</span>
+          <div class="selector-links">
+            <button id="btn-select-all" class="btn-link" type="button">All</button>
+            <span class="muted">·</span>
+            <button id="btn-clear-all" class="btn-link" type="button">Clear</button>
           </div>
         </div>
-        <div class="hero-copy">
-          <div class="hero-eyebrow" id="hero-eyebrow">Summary</div>
-          <h2 id="hero-headline" class="hero-headline">—</h2>
-          <div id="hero-meta" class="meta-strip"></div>
-        </div>
-      </div>
+        <div id="check-pills" class="pill-strip"></div>
+      </section>
 
-      <div id="findings-section" class="findings-section">
-        <div class="findings-header">
-          <h3 id="findings-title">Findings &amp; Recommendations</h3>
-          <span id="findings-count" class="count-pill mono">0</span>
+      <!-- Live Progress Strip -->
+      <section id="progress-panel" class="progress-panel" hidden aria-live="polite">
+        <div class="progress-top">
+          <div class="progress-active">
+            <span id="progress-dot" class="pulse-dot"></span>
+            <span id="progress-text">Preparing diagnostics...</span>
+          </div>
+          <div class="progress-stats mono">
+            <span id="progress-count">0 / 0</span>
+            <span id="progress-elapsed" class="muted">0.0s</span>
+          </div>
+        </div>
+        <div class="progress-track">
+          <div id="progress-fill" class="progress-fill" style="width: 0%"></div>
+        </div>
+      </section>
+
+      <!-- Empty Welcome State -->
+      <section id="empty-state" class="empty-state">
+        <div class="empty-icon" aria-hidden="true">
+          <svg viewBox="0 0 48 48" width="40" height="40" fill="none">
+            <path d="M6 24h9l4.5-11 6.5 22 5.5-15 3.5 4H42" stroke="currentColor" stroke-width="2.6" stroke-linecap="round" stroke-linejoin="round"/>
+          </svg>
+        </div>
+        <h2 id="empty-title">Pinpoint where your network slows down</h2>
+        <p id="empty-desc">Run a zero-dependency full audit covering Wi-Fi RF overlap, gateway vs. ISP latency, bidirectional bufferbloat, Path MTU, CGNAT, DNS hijacking, and multi-stream throughput.</p>
+        <div class="empty-actions">
+          <button id="empty-run" class="btn btn-primary" type="button">Run Full Audit</button>
+          <button id="empty-quick" class="btn btn-secondary" type="button">Quick Check</button>
+        </div>
+        <div class="empty-features">
+          <span class="feat-item" id="feat-1">4-Node Path Topology</span>
+          <span class="feat-item" id="feat-2">RF Spectrum Overlay</span>
+          <span class="feat-item" id="feat-3">Bidirectional Bufferbloat + SQM</span>
+          <span class="feat-item" id="feat-4">Local SQLite History</span>
+        </div>
+      </section>
+
+      <!-- Run summary: verdict, stat ledger, path + readiness -->
+      <section id="hero-card" class="summary" hidden>
+        <div class="summary-head">
+          <div class="verdict">
+            <div id="grade-badge" class="grade-badge grade-a">—</div>
+            <div class="verdict-text">
+              <div class="verdict-kicker">
+                <span id="hero-eyebrow">Overall Verdict</span>
+                <span class="sep">/</span>
+                <span id="score-label">Network Score</span>
+                <span><span id="score-value" class="score-value mono">—</span><span class="mono">/100</span></span>
+                <span id="score-delta-chip" class="delta-chip mono" hidden></span>
+              </div>
+              <h2 id="hero-headline" class="hero-headline">—</h2>
+              <div id="hero-meta" class="meta-strip"></div>
+            </div>
+          </div>
+          <div class="export-bar">
+            <span id="export-label" class="micro-label">Export</span>
+            <div class="export-btns">
+              <button id="export-json" class="btn-export" type="button" data-format="json" disabled>JSON</button>
+              <button id="export-md" class="btn-export" type="button" data-format="md" disabled>MD</button>
+              <button id="export-html" class="btn-export" type="button" data-format="html" disabled>HTML</button>
+              <button id="export-isp" class="btn-export btn-export-accent" type="button" data-format="isp" disabled>ISP Ticket</button>
+              <button id="btn-copy-isp" class="btn-export" type="button" disabled>Copy ISP</button>
+            </div>
+          </div>
+        </div>
+
+        <div id="ledger-strip" class="ledger"></div>
+
+        <div class="summary-grid">
+          <section id="topology-section" aria-label="Network path topology" hidden>
+            <div class="section-meta-row">
+              <span id="topology-title" class="micro-label">End-to-End Network Path</span>
+              <span id="topology-meta" class="muted mono"></span>
+            </div>
+            <div id="topology-track" class="topology-track"></div>
+          </section>
+          <section>
+            <div class="section-meta-row">
+              <span id="workloads-title" class="micro-label">Workload Readiness</span>
+            </div>
+            <div id="workloads-grid" class="workloads-grid"></div>
+            <div id="subscores-row" class="subscores-row"></div>
+          </section>
+        </div>
+      </section>
+
+      <!-- Findings & Recommendations -->
+      <section id="findings-section" class="panel-card" hidden>
+        <div class="panel-header-row">
+          <div class="title-with-count">
+            <h3 id="findings-title">Root Causes &amp; Action Plan</h3>
+            <span id="findings-count" class="count-chip mono">0</span>
+          </div>
+          <span id="findings-hint" class="muted">Sorted by severity</span>
         </div>
         <div id="findings-list" class="findings-list"></div>
-      </div>
-    </section>
+      </section>
 
-    <!-- Check Results Grid -->
-    <section id="results-section" class="results-section" hidden>
-      <div class="section-heading">
-        <h3 id="cards-title">Module Details</h3>
-        <span id="cards-subtitle" class="muted">Live telemetry</span>
-      </div>
-      <div id="cards-grid" class="cards-grid"></div>
-    </section>
+      <!-- Module Telemetry Grid -->
+      <section id="results-section" class="results-section" hidden>
+        <div class="panel-header-row">
+          <h3 id="cards-title">Module Telemetry</h3>
+          <span id="cards-subtitle" class="muted">Interactive measurements</span>
+        </div>
+        <div id="cards-grid" class="cards-grid"></div>
+      </section>
+    </main>
+
+    <!-- ==================== VIEW 2: LIVE MONITOR ==================== -->
+    <main id="view-watch" class="view-panel" hidden>
+      <section class="panel-card watch-controls">
+        <div class="watch-ctrl-left">
+          <h2 id="watch-title">Live Connection Monitor</h2>
+          <p id="watch-subtitle" class="muted">Continuous gateway &amp; internet latency tracking with automatic micro-outage logging.</p>
+        </div>
+        <div class="watch-ctrl-right">
+          <label class="field-inline">
+            <span id="watch-target-label" class="micro-label">Target</span>
+            <input id="watch-target" class="text-input mono" type="text" value="1.1.1.1" placeholder="1.1.1.1">
+          </label>
+          <label class="field-inline">
+            <span id="watch-interval-label" class="micro-label">Interval</span>
+            <select id="watch-interval" class="select-input mono">
+              <option value="1" selected>1s</option>
+              <option value="2">2s</option>
+              <option value="5">5s</option>
+            </select>
+          </label>
+          <button id="btn-watch-toggle" class="btn btn-primary" type="button">Start Monitor</button>
+        </div>
+      </section>
+
+      <section class="watch-kpi-grid">
+        <div class="kpi-tile"><span id="wk-health-lbl" class="micro-label">Status</span><strong id="wk-health" class="kpi-val">IDLE</strong></div>
+        <div class="kpi-tile"><span id="wk-cur-lbl" class="micro-label">Current RTT</span><strong id="wk-cur" class="kpi-val mono">—</strong></div>
+        <div class="kpi-tile"><span id="wk-p95-lbl" class="micro-label">p95 RTT</span><strong id="wk-p95" class="kpi-val mono">—</strong></div>
+        <div class="kpi-tile"><span id="wk-jit-lbl" class="micro-label">Jitter</span><strong id="wk-jit" class="kpi-val mono">—</strong></div>
+        <div class="kpi-tile"><span id="wk-loss-lbl" class="micro-label">Packet Loss</span><strong id="wk-loss" class="kpi-val mono">—</strong></div>
+        <div class="kpi-tile"><span id="wk-up-lbl" class="micro-label">Uptime</span><strong id="wk-up" class="kpi-val mono">—</strong></div>
+      </section>
+
+      <section class="panel-card">
+        <div class="panel-header-row">
+          <h3 id="watch-chart-title">Rolling Latency Timeline (last 120 samples)</h3>
+          <div class="legend-inline">
+            <span class="leg-item"><i class="leg-dot dot-cyan"></i><span id="leg-inet">Internet</span></span>
+            <span class="leg-item"><i class="leg-dot dot-teal"></i><span id="leg-gw">Gateway</span></span>
+            <span class="leg-item"><i class="leg-dot dot-coral"></i><span id="leg-drop">Loss</span></span>
+          </div>
+        </div>
+        <div id="watch-chart-box" class="watch-chart-box"></div>
+      </section>
+
+      <section class="panel-card">
+        <div class="panel-header-row">
+          <h3 id="watch-inc-title">Outage &amp; Lag Burst Log</h3>
+          <span id="watch-inc-count" class="count-chip mono">0</span>
+        </div>
+        <div id="watch-incidents" class="watch-incidents"></div>
+      </section>
+    </main>
+
+    <!-- ==================== VIEW 3: HISTORY & COMPARE ==================== -->
+    <main id="view-history" class="view-panel" hidden>
+      <section class="panel-card">
+        <div class="panel-header-row">
+          <div>
+            <h2 id="hist-title">Diagnostic History &amp; Score Trend</h2>
+            <p id="hist-subtitle" class="muted">Stored locally in SQLite (~/.netpulse/history.db). Pin any run as your baseline to measure improvements.</p>
+          </div>
+          <button id="btn-hist-refresh" class="btn btn-subtle" type="button">Refresh</button>
+        </div>
+        <div id="history-trend-box" class="trend-box"></div>
+      </section>
+
+      <section id="compare-panel" class="panel-card" hidden>
+        <div class="panel-header-row">
+          <h3 id="compare-title">Before vs. After Comparison</h3>
+          <button id="btn-close-compare" class="btn-link" type="button">Close</button>
+        </div>
+        <div id="compare-body"></div>
+      </section>
+
+      <section class="panel-card">
+        <div class="panel-header-row">
+          <h3 id="hist-table-title">Saved Runs</h3>
+          <span id="hist-count-lbl" class="count-chip mono">0</span>
+        </div>
+        <div id="history-table-wrap" class="data-table-wrap"></div>
+      </section>
+    </main>
 
     <footer class="footer">
-      <span id="footer-text">NetPulse — 100% local, zero external dependencies.</span>
-      <span class="mono muted">v0.1.0</span>
+      <span id="footer-text">NetPulse — 100% local, zero external runtime dependencies.</span>
+      <span class="mono muted">v0.2.0 · SQLite · SSE</span>
     </footer>
   </div>
+
+  <!-- Shared floating tooltip for interactive SVG charts -->
+  <div id="chart-tooltip" class="chart-tooltip mono" hidden></div>
 
   <script src="/static/app.js"></script>
 </body>

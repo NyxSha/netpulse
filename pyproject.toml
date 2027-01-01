@@ -4,8 +4,8 @@ build-backend = "setuptools.build_meta"
 
 [project]
 name = "netpulse"
-version = "0.1.0"
-description = "Zero-dependency Windows Wi-Fi and home network bottleneck diagnostics with CLI and local web UI."
+version = "0.2.0"
+description = "Zero-dependency Wi-Fi and home network bottleneck diagnostics with TUI CLI, local pro web dashboard, history, and live monitor."
 readme = "README.md"
 requires-python = ">=3.10"
 license = {text = "MIT"}

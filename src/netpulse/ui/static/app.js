@@ -1,4 +1,4 @@
-/* NetPulse Web Dashboard — Zero-dependency vanilla JS */
+/* NetPulse v0.2.0 — Precision Network Instrument Client (Zero dependencies) */
 (() => {
   "use strict";
 
@@ -9,62 +9,94 @@
     { id: "internet_ping", name: "Internet Ping", default_enabled: true },
     { id: "bufferbloat", name: "Bufferbloat", default_enabled: true },
     { id: "traceroute", name: "Traceroute", default_enabled: true },
+    { id: "net_env", name: "IPv6, NAT & Path MTU", default_enabled: true },
     { id: "dns_bench", name: "DNS Benchmark", default_enabled: true },
     { id: "speed_test", name: "Speed Test", default_enabled: true },
     { id: "bandwidth", name: "Background Traffic", default_enabled: true },
   ];
 
+  const FALLBACK_PROFILES = [
+    { id: "full", name: "Full Audit", quick: false, checks: null },
+    { id: "quick", name: "Quick Check", quick: true, checks: null },
+    { id: "gaming", name: "Gaming & Calls", quick: false, checks: ["wifi_link", "gateway_ping", "internet_ping", "bufferbloat", "traceroute", "net_env"] },
+    { id: "wifi", name: "Wi-Fi & Radio", quick: false, checks: ["wifi_link", "channel_scan", "gateway_ping", "speed_test"] },
+    { id: "isp", name: "ISP Evidence", quick: false, checks: ["gateway_ping", "internet_ping", "traceroute", "net_env", "bufferbloat", "dns_bench", "speed_test"] },
+  ];
+
   const I18N = {
     en: {
-      subtitle: "Local Network & Wi-Fi Bottleneck Diagnostics",
-      exportLabel: "Export",
-      quickRun: "Quick Run",
-      runAll: "Run All",
-      runSelected: "Run Selected",
+      subtitle: "Network & Wi-Fi Bottleneck Diagnostics",
+      tabDiagnose: "Diagnose",
+      tabWatch: "Live Monitor",
+      tabHistory: "History",
+      redact: "Redact",
+      redactedToast: "Privacy redaction ON — SSID, BSSID, IPs & hostname masked.",
+      unredactedToast: "Privacy redaction OFF.",
+      modules: "Modules",
+      quick: "Quick",
+      cancel: "Cancel",
+      runBtn: "Run Diagnostics",
       runningBtn: "Running...",
-      selectorTitle: "Diagnostic Modules",
-      selectAll: "All",
-      clearAll: "Clear",
-      preparing: "Preparing...",
+      selectorTitle: "Select Diagnostic Modules",
+      all: "All",
+      clear: "Clear",
+      preparing: "Preparing diagnostics...",
       runningCheck: "Running",
       completed: "Diagnostics completed",
-      runFailed: "Diagnostics failed with an error",
-      sseDisconnected: "Live stream disconnected. Please try again.",
-      apiError: "Server error",
-      noChecksSelected: "Please select at least one module to run.",
-      emptyTitle: "Ready to diagnose your network",
-      emptyDesc:
-        "Launch a run to analyze Wi-Fi link quality, channel overlap, latency/jitter, bufferbloat, traceroute, DNS, speed, and background traffic.",
+      cancelled: "Diagnostics cancelled",
+      runFailed: "Diagnostics failed",
+      sseDisconnected: "Live stream disconnected.",
+      noChecks: "Please select at least one module.",
+      emptyTitle: "Pinpoint where your network slows down",
+      emptyDesc: "Run a zero-dependency full audit covering Wi-Fi RF overlap, gateway vs. ISP latency, bidirectional bufferbloat, Path MTU, CGNAT, DNS hijacking, and multi-stream throughput.",
+      emptyRun: "Run Full Audit",
+      emptyQuick: "Quick Check",
+      topologyTitle: "End-to-End Network Path",
       scoreLabel: "Network Score",
-      heroEyebrow: "Summary",
-      findingsTitle: "Findings & Recommendations",
-      noFindings: "No significant bottlenecks detected. Your connection looks healthy.",
-      recommendation: "Recommendation",
-      cardsTitle: "Module Details",
-      cardsSubtitle: "Live telemetry",
-      footer: "NetPulse — 100% local, zero external dependencies.",
-      host: "Host",
-      os: "OS",
-      time: "Time",
-      checksCount: "Modules",
-      waiting: "Waiting...",
-      inProgress: "Measuring...",
-      noData: "No additional metrics reported for this module.",
-      status: {
-        ok: "OK",
-        warn: "WARN",
-        fail: "FAIL",
-        error: "ERROR",
-        skipped: "SKIPPED",
-        running: "RUNNING",
-        pending: "PENDING",
-      },
-      severity: {
-        high: "HIGH",
-        medium: "MEDIUM",
-        low: "LOW",
-        info: "INFO",
-      },
+      verdictEyebrow: "Overall Verdict",
+      exportLabel: "Export",
+      copyIsp: "Copy ISP",
+      ispTicket: "ISP Ticket",
+      copiedIsp: "ISP evidence report copied to clipboard.",
+      workloadsTitle: "Workload Readiness",
+      findingsTitle: "Root Causes & Action Plan",
+      findingsHint: "Sorted by severity",
+      noFindings: "No bottlenecks detected — your connection looks healthy.",
+      rec: "Recommendation",
+      cardsTitle: "Module Telemetry",
+      cardsSubtitle: "Interactive measurements",
+      footer: "NetPulse — 100% local, zero external runtime dependencies.",
+      watchTitle: "Live Connection Monitor",
+      watchSubtitle: "Continuous gateway & internet latency tracking with automatic micro-outage logging.",
+      watchTarget: "Target",
+      watchInterval: "Interval",
+      watchStart: "Start Monitor",
+      watchStop: "Stop Monitor",
+      watchChart: "Rolling Latency Timeline",
+      watchIncTitle: "Outage & Lag Burst Log",
+      watchNoInc: "No micro-outages or lag bursts detected in this session.",
+      histTitle: "Diagnostic History & Score Trend",
+      histSubtitle: "Stored locally in SQLite (~/.netpulse/history.db). Pin any run as your baseline to measure improvements.",
+      histRefresh: "Refresh",
+      histTableTitle: "Saved Runs",
+      histEmpty: "No saved runs yet. Complete a diagnostic run to track trends over time.",
+      compareTitle: "Before vs. After Comparison",
+      close: "Close",
+      view: "View",
+      pin: "Pin",
+      pinned: "Pinned",
+      compare: "Compare",
+      del: "Delete",
+      subResp: "Responsiveness",
+      subStab: "Stability",
+      subSpeed: "Throughput",
+      vsBaseline: "vs baseline",
+      ledgerDown: "Download",
+      ledgerUp: "Upload",
+      ledgerIdle: "Idle Ping",
+      ledgerBloat: "Bufferbloat",
+      ledgerWifi: "Wi-Fi Link",
+      ledgerStack: "Stack / MTU",
       checkNames: {
         wifi_link: "Wi-Fi Link",
         channel_scan: "Channel Overlap",
@@ -72,201 +104,274 @@
         internet_ping: "Internet Ping",
         bufferbloat: "Bufferbloat",
         traceroute: "Traceroute",
+        net_env: "IPv6, NAT & Path MTU",
         dns_bench: "DNS Benchmark",
         speed_test: "Speed Test",
         bandwidth: "Background Traffic",
       },
+      profileNames: {
+        full: "Full Audit",
+        quick: "Quick Check",
+        gaming: "Gaming & Calls",
+        wifi: "Wi-Fi & Radio",
+        isp: "ISP Evidence",
+      },
+      status: { ok: "OK", warn: "WARN", fail: "FAIL", error: "ERROR", skipped: "SKIPPED", running: "RUNNING", pending: "PENDING" },
+      severity: { high: "HIGH", medium: "MEDIUM", low: "LOW", info: "INFO" },
       labels: {
-        band: "Band",
-        channel: "Channel",
-        width: "Width",
-        signal: "Signal",
-        rssi: "Est. RSSI",
-        rx: "Rx Rate",
-        tx: "Tx Rate",
-        adapter: "Adapter",
-        radio: "Radio",
-        state: "State",
-        ssid: "SSID",
-        bssid: "BSSID",
-        currentCh: "Current Ch",
-        recommendedCh: "Recommended",
-        coChannel: "Co-Channel",
-        adjacent: "Adjacent",
-        networksFound: "Networks Found",
-        showNetworks: "Show nearby networks",
-        noNetworks: "No networks discovered in scan.",
-        target: "Target",
-        min: "Min",
-        avg: "Avg",
-        max: "Max",
-        jitter: "Jitter",
-        loss: "Loss",
-        spikes: "Spikes",
-        idle: "Idle",
-        loaded: "Loaded",
-        delta: "Delta",
-        grade: "Grade",
-        hop: "#",
-        ip: "IP / Node",
-        latency: "Latency",
-        bar: "Bar",
-        tag: "Tag",
-        timeout: "* timeout",
-        routerTag: "Router",
-        ispTag: "ISP",
-        jumpTag: "Jump",
-        routerMs: "Router",
-        ispMs: "ISP Entry",
-        maxJump: "Max Jump",
-        server: "DNS Server",
-        fastest: "Fastest",
-        system: "System",
-        failures: "err",
-        download: "Download",
-        upload: "Upload",
-        ttfb: "TTFB",
-        downRate: "Download",
-        upRate: "Upload",
-        iface: "Interface",
-        sampleWindow: "Window",
-        topProcs: "Top Processes by Connections",
-        noProcs: "No active external TCP connections found.",
-        conns: "conns",
-        current: "current",
-        best: "best",
-        payload: "Payload",
+        host: "Host", os: "OS", time: "Time", modules: "Modules",
+        band: "Band", channel: "Channel", width: "Width", signal: "Signal", rssi: "Est. RSSI",
+        rx: "Rx Rate", tx: "Tx Rate", adapter: "Adapter", radio: "Radio", auth: "Security",
+        gen: "Gen", ssid: "SSID", bssid: "BSSID",
+        currentCh: "Current", bestCh: "Recommended", coCh: "Co-Ch", adj: "Adj",
+        showNets: "Show nearby APs", noNets: "No nearby APs found.",
+        idle: "Idle", dlLoad: "Download Load", ulLoad: "Upload Load", delta: "Worst Delta",
+        culprit: "Culprit", culpritLocal: "Local Wi-Fi / Router", culpritIsp: "ISP Modem / WAN",
+        culpritNone: "Healthy", sqmRec: "Suggested SQM limits (90%)",
+        down: "Download", up: "Upload", ttfb: "TTFB", streams: "Streams", edge: "Edge",
+        ipv4: "IPv4", ipv6: "IPv6", nat: "NAT Type", mtu: "Path MTU", stack: "Preferred",
+        dnssec: "DNSSEC", hijack: "Hijack Check", doh: "Cloudflare DoH",
+        clean: "Clean", hijacked: "HIJACKED", supported: "Supported", noData: "No extra data",
+        topProcs: "Top Processes", noProcs: "No active external TCP connections.",
+        conns: "TCP", waiting: "Waiting...", measuring: "Measuring...",
+      },
+    },
+    tr: {
+      subtitle: "Ağ ve Wi-Fi Darboğaz Tanı Aracı",
+      tabDiagnose: "Tanılama",
+      tabWatch: "Canlı İzleme",
+      tabHistory: "Geçmiş",
+      redact: "Gizle",
+      redactedToast: "Gizlilik modu AÇIK — SSID, BSSID, IP ve bilgisayar adı maskelendi.",
+      unredactedToast: "Gizlilik modu KAPALI.",
+      modules: "Modüller",
+      quick: "Hızlı",
+      cancel: "İptal",
+      runBtn: "Tanılamayı Başlat",
+      runningBtn: "Çalışıyor...",
+      selectorTitle: "Tanılama Modüllerini Seçin",
+      all: "Tümü",
+      clear: "Temizle",
+      preparing: "Tanılama hazırlanıyor...",
+      runningCheck: "Çalışıyor",
+      completed: "Tanılama tamamlandı",
+      cancelled: "Tanılama iptal edildi",
+      runFailed: "Tanılama başarısız",
+      sseDisconnected: "Canlı akış bağlantısı kesildi.",
+      noChecks: "Lütfen en az bir modül seçin.",
+      emptyTitle: "Ağınızın nerede yavaşladığını tespit edin",
+      emptyDesc: "Wi-Fi RF spektrum çakışması, ağ geçidi vs. ISS gecikmesi, çift yönlü bufferbloat, Path MTU, CGNAT, DNS ele geçirme ve çoklu akış hız testi.",
+      emptyRun: "Tam Denetim Başlat",
+      emptyQuick: "Hızlı Kontrol",
+      topologyTitle: "Uçtan Uca Ağ Yolu",
+      scoreLabel: "Ağ Puanı",
+      verdictEyebrow: "Genel Değerlendirme",
+      exportLabel: "Dışa Aktar",
+      copyIsp: "ISS Kopyala",
+      ispTicket: "ISS Raporu",
+      copiedIsp: "ISS destek kanıt raporu panoya kopyalandı.",
+      workloadsTitle: "Kullanım Uygunluğu",
+      findingsTitle: "Kök Nedenler ve Eylem Planı",
+      findingsHint: "Önem sırasına göre",
+      noFindings: "Darboğaz bulunamadı — bağlantınız sağlıklı görünüyor.",
+      rec: "Öneri",
+      cardsTitle: "Modül Telemetrisi",
+      cardsSubtitle: "Etkileşimli ölçümler",
+      footer: "NetPulse — %100 yerel, sıfır harici çalışma zamanı bağımlılığı.",
+      watchTitle: "Canlı Bağlantı İzleyici",
+      watchSubtitle: "Otomatik mikro-kesinti kaydıyla sürekli ağ geçidi ve internet gecikme takibi.",
+      watchTarget: "Hedef",
+      watchInterval: "Aralık",
+      watchStart: "İzlemeyi Başlat",
+      watchStop: "Durdur",
+      watchChart: "Anlık Gecikme Zaman Çizelgesi",
+      watchIncTitle: "Kesinti ve Gecikme Patlaması Kaydı",
+      watchNoInc: "Bu oturumda kesinti veya gecikme patlaması algılanmadı.",
+      histTitle: "Tanılama Geçmişi ve Puan Trendi",
+      histSubtitle: "Yerel SQLite (~/.netpulse/history.db) üzerinde saklanır. İyileşmeleri ölçmek için bir testi sabitleyin.",
+      histRefresh: "Yenile",
+      histTableTitle: "Kayıtlı Testler",
+      histEmpty: "Henüz kayıtlı test yok. Trendleri görmek için bir tanılama çalıştırın.",
+      compareTitle: "Önce / Sonra Karşılaştırması",
+      close: "Kapat",
+      view: "Aç",
+      pin: "Sabitle",
+      pinned: "Sabit",
+      compare: "Kıyasla",
+      del: "Sil",
+      subResp: "Tepkisellik",
+      subStab: "Kararlılık",
+      subSpeed: "Kapasite",
+      vsBaseline: "baz farkı",
+      ledgerDown: "İndirme",
+      ledgerUp: "Yükleme",
+      ledgerIdle: "Boşta Ping",
+      ledgerBloat: "Bufferbloat",
+      ledgerWifi: "Wi-Fi Bağlantısı",
+      ledgerStack: "Yığın / MTU",
+      checkNames: {
+        wifi_link: "Wi-Fi Bağlantısı",
+        channel_scan: "Kanal Çakışması",
+        gateway_ping: "Ağ Geçidi Ping & Jitter",
+        internet_ping: "İnternet Ping",
+        bufferbloat: "Bufferbloat",
+        traceroute: "Yol İzleme (Traceroute)",
+        net_env: "IPv6, NAT ve Path MTU",
+        dns_bench: "DNS Testi",
+        speed_test: "Hız Testi",
+        bandwidth: "Arka Plan Trafiği",
+      },
+      profileNames: {
+        full: "Tam Denetim",
+        quick: "Hızlı Kontrol",
+        gaming: "Oyun & Arama",
+        wifi: "Wi-Fi & Radyo",
+        isp: "ISS Kanıtı",
+      },
+      status: { ok: "OK", warn: "UYARI", fail: "HATA", error: "HATA", skipped: "ATLANDI", running: "ÇALIŞIYOR", pending: "BEKLİYOR" },
+      severity: { high: "YÜKSEK", medium: "ORTA", low: "DÜŞÜK", info: "BİLGİ" },
+      labels: {
+        host: "Cihaz", os: "Sistem", time: "Zaman", modules: "Modül",
+        band: "Bant", channel: "Kanal", width: "Genişlik", signal: "Sinyal", rssi: "Tahm. RSSI",
+        rx: "İndirme Hızı", tx: "Gönderme Hızı", adapter: "Adaptör", radio: "Radyo", auth: "Güvenlik",
+        gen: "Nesil", ssid: "SSID", bssid: "BSSID",
+        currentCh: "Mevcut", bestCh: "Önerilen", coCh: "Aynı K.", adj: "Komşu",
+        showNets: "Yakındaki ağları göster", noNets: "Yakında ağ bulunamadı.",
+        idle: "Boşta", dlLoad: "İndirme Yükü", ulLoad: "Yükleme Yükü", delta: "En Yüksek Fark",
+        culprit: "Kaynak", culpritLocal: "Yerel Wi-Fi / Yönlendirici", culpritIsp: "ISS Modem / WAN",
+        culpritNone: "Sağlıklı", sqmRec: "Önerilen SQM sınırları (%90)",
+        down: "İndirme", up: "Yükleme", ttfb: "TTFB", streams: "Akış", edge: "Sunucu",
+        ipv4: "IPv4", ipv6: "IPv6", nat: "NAT Türü", mtu: "Path MTU", stack: "Tercih",
+        dnssec: "DNSSEC", hijack: "Yönlendirme", doh: "Cloudflare DoH",
+        clean: "Temiz", hijacked: "ELE GEÇİRİLDİ", supported: "Destekleniyor", noData: "Ek veri yok",
+        topProcs: "En Aktif Süreçler", noProcs: "Aktif dış TCP bağlantısı yok.",
+        conns: "TCP", waiting: "Bekleniyor...", measuring: "Ölçülüyor...",
       },
     },
     zh: {
-      subtitle: "本地网络与 Wi-Fi 瓶颈诊断",
-      exportLabel: "导出",
-      quickRun: "快速测试",
-      runAll: "运行全部",
-      runSelected: "运行所选",
+      subtitle: "本地网络与 Wi-Fi 瓶颈诊断仪器",
+      tabDiagnose: "诊断",
+      tabWatch: "实时监控",
+      tabHistory: "历史记录",
+      redact: "脱敏",
+      redactedToast: "隐私脱敏已开启 — 已隐藏 SSID、BSSID、IP 和主机名。",
+      unredactedToast: "隐私脱敏已关闭。",
+      modules: "模块",
+      quick: "快速",
+      cancel: "取消",
+      runBtn: "开始诊断",
       runningBtn: "运行中...",
-      selectorTitle: "诊断模块",
-      selectAll: "全选",
-      clearAll: "清空",
-      preparing: "正在准备...",
+      selectorTitle: "选择诊断模块",
+      all: "全选",
+      clear: "清空",
+      preparing: "正在准备诊断...",
       runningCheck: "正在运行",
       completed: "诊断完成",
-      runFailed: "诊断过程中发生错误",
-      sseDisconnected: "实时流连接已断开，请重试。",
-      apiError: "服务器错误",
-      noChecksSelected: "请至少选择一个诊断模块。",
-      emptyTitle: "准备诊断您的网络",
-      emptyDesc:
-        "开始测试以分析 Wi-Fi 连接质量、信道重叠、延迟/抖动、缓冲区膨胀、路由追踪、DNS、速度与后台流量。",
-      scoreLabel: "网络评分",
-      heroEyebrow: "诊断摘要",
-      findingsTitle: "发现的问题与建议",
-      noFindings: "未检测到明显瓶颈，您的网络连接状态良好。",
-      recommendation: "建议",
-      cardsTitle: "模块详情",
-      cardsSubtitle: "实时遥测数据",
+      cancelled: "已取消诊断",
+      runFailed: "诊断失败",
+      sseDisconnected: "实时流连接已断开。",
+      noChecks: "请至少选择一个诊断模块。",
+      emptyTitle: "精准定位网络变慢的根源",
+      emptyDesc: "零依赖全面体检：Wi-Fi 频谱重叠、网关与运营商延迟对比、双向缓冲区膨胀、Path MTU、CGNAT、DNS 劫持检测及多线程测速。",
+      emptyRun: "运行全面体检",
+      emptyQuick: "快速检测",
+      topologyTitle: "端到端网络路径",
+      scoreLabel: "网络综合评分",
+      verdictEyebrow: "总体结论",
+      exportLabel: "导出",
+      copyIsp: "复制报修单",
+      ispTicket: "报修报告",
+      copiedIsp: "运营商报修证据已复制到剪贴板。",
+      workloadsTitle: "场景适用性",
+      findingsTitle: "瓶颈分析与优化建议",
+      findingsHint: "按严重程度排序",
+      noFindings: "未检测到明显瓶颈，网络连接状态良好。",
+      rec: "建议",
+      cardsTitle: "模块遥测详情",
+      cardsSubtitle: "交互式测量数据",
       footer: "NetPulse — 100% 本地运行，零外部依赖。",
-      host: "主机",
-      os: "系统",
-      time: "时间",
-      checksCount: "模块数",
-      waiting: "等待中...",
-      inProgress: "正在测量...",
-      noData: "此模块暂无额外指标。",
-      status: {
-        ok: "正常",
-        warn: "警告",
-        fail: "故障",
-        error: "错误",
-        skipped: "跳过",
-        running: "运行中",
-        pending: "等待中",
-      },
-      severity: {
-        high: "高",
-        medium: "中",
-        low: "低",
-        info: "信息",
-      },
+      watchTitle: "实时连接监控",
+      watchSubtitle: "持续监测网关与互联网延迟，自动记录微断流和延迟激增事件。",
+      watchTarget: "目标",
+      watchInterval: "间隔",
+      watchStart: "开始监控",
+      watchStop: "停止监控",
+      watchChart: "滚动延迟时间线",
+      watchIncTitle: "断流与延迟激增日志",
+      watchNoInc: "当前会话未检测到断流或延迟激增。",
+      histTitle: "历史记录与评分趋势",
+      histSubtitle: "本地保存于 SQLite (~/.netpulse/history.db)。固定任意记录作为基线以对比优化效果。",
+      histRefresh: "刷新",
+      histTableTitle: "已保存记录",
+      histEmpty: "暂无历史记录，完成一次诊断后即可查看趋势。",
+      compareTitle: "优化前后对比",
+      close: "关闭",
+      view: "查看",
+      pin: "设为基线",
+      pinned: "基线",
+      compare: "对比",
+      del: "删除",
+      subResp: "响应速度",
+      subStab: "稳定性",
+      subSpeed: "吞吐能力",
+      vsBaseline: "对比基线",
+      ledgerDown: "下载",
+      ledgerUp: "上传",
+      ledgerIdle: "空闲延迟",
+      ledgerBloat: "缓冲区膨胀",
+      ledgerWifi: "Wi-Fi 链路",
+      ledgerStack: "协议栈 / MTU",
       checkNames: {
         wifi_link: "Wi-Fi 连接",
-        channel_scan: "信道重叠",
+        channel_scan: "信道与频谱",
         gateway_ping: "网关延迟与抖动",
         internet_ping: "互联网 Ping",
-        bufferbloat: "缓冲区膨胀",
+        bufferbloat: "双向缓冲区膨胀",
         traceroute: "路由追踪",
-        dns_bench: "DNS 基准测试",
-        speed_test: "速度测试",
+        net_env: "IPv6 / NAT / MTU",
+        dns_bench: "DNS 基准与安全",
+        speed_test: "多线程测速",
         bandwidth: "后台流量",
       },
+      profileNames: {
+        full: "全面体检",
+        quick: "快速检测",
+        gaming: "游戏与通话",
+        wifi: "Wi-Fi 调优",
+        isp: "运营商举证",
+      },
+      status: { ok: "正常", warn: "警告", fail: "故障", error: "错误", skipped: "跳过", running: "运行中", pending: "等待中" },
+      severity: { high: "高", medium: "中", low: "低", info: "信息" },
       labels: {
-        band: "频段",
-        channel: "信道",
-        width: "频宽",
-        signal: "信号",
-        rssi: "估算 RSSI",
-        rx: "接收速率",
-        tx: "传输速率",
-        adapter: "网卡",
-        radio: "无线电",
-        state: "状态",
-        ssid: "SSID",
-        bssid: "BSSID",
-        currentCh: "当前信道",
-        recommendedCh: "推荐信道",
-        coChannel: "同频干扰",
-        adjacent: "邻频干扰",
-        networksFound: "发现网络",
-        showNetworks: "显示附近网络",
-        noNetworks: "扫描未发现附近网络。",
-        target: "目标",
-        min: "最小",
-        avg: "平均",
-        max: "最大",
-        jitter: "抖动",
-        loss: "丢包",
-        spikes: "尖峰",
-        idle: "空闲",
-        loaded: "负载",
-        delta: "增量",
-        grade: "评级",
-        hop: "#",
-        ip: "IP / 节点",
-        latency: "延迟",
-        bar: "图示",
-        tag: "标签",
-        timeout: "* 超时",
-        routerTag: "路由器",
-        ispTag: "运营商",
-        jumpTag: "延迟跃升",
-        routerMs: "路由器",
-        ispMs: "运营商入口",
-        maxJump: "最大延迟跃升",
-        server: "DNS 服务器",
-        fastest: "最快",
-        system: "系统",
-        failures: "失败",
-        download: "下载",
-        upload: "上传",
-        ttfb: "TTFB",
-        downRate: "下载速率",
-        upRate: "上传速率",
-        iface: "接口",
-        sampleWindow: "采样窗口",
-        topProcs: "连接数最多的进程",
-        noProcs: "未发现活跃的外部 TCP 连接。",
-        conns: "连接",
-        current: "当前",
-        best: "推荐",
-        payload: "测试数据量",
+        host: "主机", os: "系统", time: "时间", modules: "模块",
+        band: "频段", channel: "信道", width: "频宽", signal: "信号", rssi: "估算 RSSI",
+        rx: "接收速率", tx: "发送速率", adapter: "网卡", radio: "无线电", auth: "加密",
+        gen: "代际", ssid: "SSID", bssid: "BSSID",
+        currentCh: "当前", bestCh: "推荐", coCh: "同频", adj: "邻频",
+        showNets: "显示附近热点", noNets: "未发现附近热点。",
+        idle: "空闲", dlLoad: "下载负载", ulLoad: "上传负载", delta: "最大增量",
+        culprit: "根源", culpritLocal: "本地 Wi-Fi / 路由器", culpritIsp: "光猫 / 运营商上行",
+        culpritNone: "健康", sqmRec: "建议 SQM 限速 (90%)",
+        down: "下载", up: "上传", ttfb: "TTFB", streams: "并发流", edge: "边缘节点",
+        ipv4: "IPv4", ipv6: "IPv6", nat: "NAT 类型", mtu: "Path MTU", stack: "首选栈",
+        dnssec: "DNSSEC", hijack: "劫持检测", doh: "Cloudflare DoH",
+        clean: "正常", hijacked: "检测到劫持", supported: "支持", noData: "暂无额外数据",
+        topProcs: "活跃进程", noProcs: "无活跃外部 TCP 连接。",
+        conns: "连接", waiting: "等待中...", measuring: "测量中...",
       },
     },
   };
 
   const state = {
-    lang: loadLang(),
+    lang: loadPref("netpulse_lang", "en", ["en", "tr", "zh"]),
+    theme: loadPref("netpulse_theme", "dark", ["dark", "light"]),
+    redact: loadPref("netpulse_redact", "0", ["0", "1"]) === "1",
+    view: "diagnose",
+    activeProfile: "full",
+    profiles: FALLBACK_PROFILES.slice(),
     availableChecks: FALLBACK_CHECKS.slice(),
     selectedIds: new Set(FALLBACK_CHECKS.map((c) => c.id)),
+    modulesOpen: false,
     runId: null,
     running: false,
     runOrder: [],
@@ -278,943 +383,891 @@
     startedAt: 0,
     elapsedTimer: null,
     eventSource: null,
-    progressPhase: "idle", // idle | running | done | error
+    progressPhase: "idle",
     progressMessage: "",
+    spectrumBand: "2.4 GHz",
+    historyRuns: [],
+    pinnedId: null,
+    compareData: null,
+    baselineDelta: null,
+    watchRunning: false,
+    watchSnap: null,
+    watchSource: null,
+    toastTimer: null,
   };
 
-  const el = {
-    brandSubtitle: document.getElementById("brand-subtitle"),
-    langToggle: document.getElementById("lang-toggle"),
-    exportLabel: document.getElementById("export-label"),
-    exportJson: document.getElementById("export-json"),
-    exportMd: document.getElementById("export-md"),
-    exportHtml: document.getElementById("export-html"),
-    btnQuick: document.getElementById("btn-quick"),
-    btnQuickLabel: document.getElementById("btn-quick-label"),
-    btnRun: document.getElementById("btn-run"),
-    btnRunLabel: document.getElementById("btn-run-label"),
-    selectorTitle: document.getElementById("selector-title"),
-    selectorCount: document.getElementById("selector-count"),
-    btnSelectAll: document.getElementById("btn-select-all"),
-    btnClearAll: document.getElementById("btn-clear-all"),
-    checkPills: document.getElementById("check-pills"),
-    errorBanner: document.getElementById("error-banner"),
-    progressPanel: document.getElementById("progress-panel"),
-    progressDot: document.getElementById("progress-dot"),
-    progressText: document.getElementById("progress-text"),
-    progressCount: document.getElementById("progress-count"),
-    progressElapsed: document.getElementById("progress-elapsed"),
-    progressFill: document.getElementById("progress-fill"),
-    emptyState: document.getElementById("empty-state"),
-    emptyTitle: document.getElementById("empty-title"),
-    emptyDesc: document.getElementById("empty-desc"),
-    emptyRun: document.getElementById("empty-run"),
-    emptyQuick: document.getElementById("empty-quick"),
-    heroCard: document.getElementById("hero-card"),
-    gradeBadge: document.getElementById("grade-badge"),
-    scoreValue: document.getElementById("score-value"),
-    scoreLabel: document.getElementById("score-label"),
-    heroEyebrow: document.getElementById("hero-eyebrow"),
-    heroHeadline: document.getElementById("hero-headline"),
-    heroMeta: document.getElementById("hero-meta"),
-    findingsTitle: document.getElementById("findings-title"),
-    findingsCount: document.getElementById("findings-count"),
-    findingsList: document.getElementById("findings-list"),
-    resultsSection: document.getElementById("results-section"),
-    cardsTitle: document.getElementById("cards-title"),
-    cardsSubtitle: document.getElementById("cards-subtitle"),
-    cardsGrid: document.getElementById("cards-grid"),
-    footerText: document.getElementById("footer-text"),
-  };
-
-  function loadLang() {
+  function loadPref(key, fallback, allowed) {
     try {
-      const saved = window.localStorage.getItem("netpulse_lang");
-      return saved === "zh" ? "zh" : "en";
-    } catch {
-      return "en";
+      const val = window.localStorage.getItem(key);
+      return allowed.includes(val) ? val : fallback;
+    } catch { return fallback; }
+  }
+  function savePref(key, val) {
+    try { window.localStorage.setItem(key, val); } catch { /* ignore */ }
+  }
+
+  const $ = (id) => document.getElementById(id);
+  const tooltipEl = $("chart-tooltip");
+
+  function t() { return I18N[state.lang] || I18N.en; }
+  function checkLabel(id, fb) { return t().checkNames[id] || fb || id; }
+  function isNum(v) { return typeof v === "number" && Number.isFinite(v); }
+  function fmt(v, d = 1, s = "") { return isNum(v) ? `${d === 0 ? Math.round(v) : v.toFixed(d)}${s}` : "—"; }
+  function esc(v) {
+    if (v === null || v === undefined) return "";
+    return String(v).replace(/&/g, "&amp;").replace(/</g, "&lt;").replace(/>/g, "&gt;").replace(/"/g, "&quot;").replace(/'/g, "&#39;");
+  }
+
+  const PUBLIC_PROBE_IPV4 = new Set([
+    "1.1.1.1", "1.0.0.1", "8.8.8.8", "8.8.4.4", "9.9.9.9", "94.140.14.14", "208.67.222.222",
+  ]);
+  const PUBLIC_PROBE_IPV6 = new Set([
+    "2606:4700:4700::1111", "2001:4860:4860::8888",
+  ]);
+
+  function knownSensitiveTokens() {
+    const hostname = state.report && state.report.hostname ? String(state.report.hostname).trim() : "";
+    const ssidSet = new Set();
+    const wifi = state.resultsById && state.resultsById.wifi_link;
+    if (wifi && wifi.metrics && wifi.metrics.ssid) ssidSet.add(String(wifi.metrics.ssid));
+    const scan = state.resultsById && state.resultsById.channel_scan;
+    if (scan && scan.metrics) {
+      if (scan.metrics.current_ssid) ssidSet.add(String(scan.metrics.current_ssid));
+      if (Array.isArray(scan.metrics.networks)) {
+        scan.metrics.networks.forEach((n) => {
+          if (n && n.ssid) ssidSet.add(String(n.ssid));
+        });
+      }
     }
+    const ssids = Array.from(ssidSet)
+      .map((s) => s.trim())
+      .filter((s) => s.length >= 2)
+      .sort((a, b) => b.length - a.length);
+    return { hostname: hostname.length >= 2 ? hostname : "", ssids };
   }
 
-  function saveLang(lang) {
-    try {
-      window.localStorage.setItem("netpulse_lang", lang);
-    } catch {
-      // Ignore storage errors in private browsing.
+  function maskIpv4(match) {
+    const parts = match.split(".").map(Number);
+    if (parts.length !== 4 || parts.some((n) => !Number.isInteger(n) || n < 0 || n > 255)) return match;
+    if (PUBLIC_PROBE_IPV4.has(match)) return match;
+    if (parts[0] === 192 && parts[1] === 168) return "192.168.x.x";
+    if (parts[0] === 10) return "192.168.x.x";
+    if (parts[0] === 172 && parts[1] >= 16 && parts[1] <= 31) return "192.168.x.x";
+    if (parts[0] === 100 && parts[1] >= 64 && parts[1] <= 127) return "100.64.x.x";
+    return "xxx.xxx.xxx.xxx";
+  }
+
+  // Client-side visual redaction mirror so toggling "Redact" masks live UI instantly.
+  function maskStr(val, kind = "generic") {
+    if (!state.redact || val === null || val === undefined || val === "") return val ?? "";
+    if (kind === "ssid") return "REDACTED-WIFI";
+    if (kind === "mac") return "xx:xx:xx:xx:xx:xx";
+    if (kind === "host") return "REDACTED-PC";
+    let out = String(val);
+    const { hostname, ssids } = knownSensitiveTokens();
+    if (hostname) out = out.split(hostname).join("REDACTED-PC");
+    for (const ssid of ssids) {
+      out = out.split(ssid).join("REDACTED-WIFI");
     }
+    out = out.replace(/\b(?:[0-9A-Fa-f]{2}[:-]){5}[0-9A-Fa-f]{2}\b/g, "xx:xx:xx:xx:xx:xx");
+    out = out.replace(/\b(?:\d{1,3}\.){3}\d{1,3}\b/g, maskIpv4);
+    out = out.replace(/\b(?:[0-9a-fA-F]{1,4}:){2,7}[0-9a-fA-F]{0,4}\b/g, (m) =>
+      PUBLIC_PROBE_IPV6.has(m.toLowerCase()) ? m : "xxxx:xxxx::xxxx"
+    );
+    return out;
   }
 
-  function t() {
-    return I18N[state.lang] || I18N.en;
-  }
-
-  function checkLabel(id, fallbackName) {
-    const dict = t().checkNames;
-    return dict[id] || fallbackName || id;
-  }
-
-  function escapeHtml(value) {
-    if (value === null || value === undefined) return "";
-    return String(value)
-      .replace(/&/g, "&amp;")
-      .replace(/</g, "&lt;")
-      .replace(/>/g, "&gt;")
-      .replace(/"/g, "&quot;")
-      .replace(/'/g, "&#39;");
-  }
-
-  function isNum(val) {
-    return typeof val === "number" && Number.isFinite(val);
-  }
-
-  function fmt(val, decimals = 1, suffix = "") {
-    if (!isNum(val)) return "—";
-    const formatted = decimals === 0 ? Math.round(val).toString() : val.toFixed(decimals);
-    return suffix ? `${formatted}${suffix}` : formatted;
-  }
-
-  function fmtBytesMb(bytes) {
-    if (!isNum(bytes) || bytes <= 0) return "—";
-    return `${(bytes / 1_000_000).toFixed(1)} MB`;
-  }
-
-  function fmtTime(isoStr) {
-    if (!isoStr) return "—";
-    const date = new Date(isoStr);
-    if (Number.isNaN(date.getTime())) return String(isoStr);
-    try {
-      return date.toLocaleString(state.lang === "zh" ? "zh-CN" : "en-US", {
-        hour12: false,
-      });
-    } catch {
-      return date.toISOString();
-    }
-  }
-
-  function showError(msg) {
-    if (!msg) {
-      el.errorBanner.hidden = true;
-      el.errorBanner.textContent = "";
-      return;
-    }
-    el.errorBanner.textContent = msg;
-    el.errorBanner.hidden = false;
-  }
-
-  function gradeClass(grade) {
-    const g = String(grade || "").toUpperCase().trim();
-    if (g === "A+") return "grade-aplus";
-    if (g === "A") return "grade-a";
-    if (g === "B") return "grade-b";
-    if (g === "C") return "grade-c";
-    if (g === "D") return "grade-d";
+  function gradeClass(g) {
+    const u = String(g || "").toUpperCase();
+    if (u === "A+") return "grade-aplus";
+    if (u === "A") return "grade-a";
+    if (u === "B") return "grade-b";
+    if (u === "C") return "grade-c";
+    if (u === "D") return "grade-d";
     return "grade-f";
   }
-
-  function latencyColor(ms) {
-    if (!isNum(ms)) return "#64748b";
-    if (ms < 20) return "#22c55e";
-    if (ms < 50) return "#38bdf8";
-    if (ms < 100) return "#f59e0b";
-    return "#ef4444";
+  function scoreColor(s) {
+    if (!isNum(s)) return "#64748b";
+    if (s >= 80) return "var(--emerald)";
+    if (s >= 60) return "var(--amber)";
+    return "var(--coral)";
+  }
+  function fmtTime(iso) {
+    if (!iso) return "—";
+    const d = new Date(iso);
+    if (Number.isNaN(d.getTime())) return String(iso);
+    try { return d.toLocaleString(state.lang === "zh" ? "zh-CN" : state.lang === "tr" ? "tr-TR" : "en-US", { hour12: false }); }
+    catch { return d.toISOString(); }
+  }
+  function showError(msg) {
+    const el = $("error-banner");
+    el.textContent = msg || "";
+    el.hidden = !msg;
+  }
+  function showToast(msg) {
+    const el = $("toast-banner");
+    el.textContent = msg;
+    el.hidden = false;
+    clearTimeout(state.toastTimer);
+    state.toastTimer = setTimeout(() => { el.hidden = true; }, 3200);
   }
 
-  function latencyFillClass(ms) {
-    if (!isNum(ms)) return "fill-muted";
-    if (ms < 20) return "fill-green";
-    if (ms < 50) return "fill-accent";
-    if (ms < 100) return "fill-amber";
-    return "fill-red";
+  function kvPill(label, value, cls = "") {
+    return `<span class="kv-pill ${cls}"><span>${esc(label)}:</span><strong>${esc(value)}</strong></span>`;
   }
-
-  function signalFillClass(pct) {
-    if (!isNum(pct)) return "fill-muted";
-    if (pct >= 70) return "fill-green";
-    if (pct >= 50) return "fill-amber";
-    return "fill-red";
-  }
-
-  function kvPill(label, value, extraClass = "") {
-    return `<span class="kv-pill ${extraClass}"><span>${escapeHtml(label)}:</span><strong>${escapeHtml(value)}</strong></span>`;
-  }
-
   function statTile(label, value, sub = "") {
-    return `<div class="stat-tile">
-      <div class="stat-tile-label">${escapeHtml(label)}</div>
-      <div class="stat-tile-val">${escapeHtml(value)}</div>
-      ${sub ? `<div class="stat-tile-sub">${escapeHtml(sub)}</div>` : ""}
-    </div>`;
+    return `<div class="stat-tile"><div class="stat-tile-label">${esc(label)}</div><div class="stat-tile-val">${esc(value)}</div>${sub ? `<div class="stat-tile-sub">${esc(sub)}</div>` : ""}</div>`;
   }
 
-  function renderSparklineSvg(samples, opts = {}) {
+  /* ==================== INTERACTIVE SVG CHARTS ==================== */
+  function renderSparkline(samples, opts = {}) {
     const clean = (Array.isArray(samples) ? samples : []).filter(isNum);
-    if (clean.length < 2) {
-      return "";
-    }
-    const width = 340;
-    const height = 68;
-    const padX = 6;
-    const padY = 8;
-    const innerW = width - padX * 2;
-    const innerH = height - padY * 2;
-    const avg = isNum(opts.avg)
-      ? opts.avg
-      : clean.reduce((a, b) => a + b, 0) / clean.length;
+    if (clean.length < 2) return "";
+    const w = 420, h = 112, padL = 36, padR = 10, padT = 10, padB = 18;
+    const iw = w - padL - padR, ih = h - padT - padB;
+    const avg = isNum(opts.avg) ? opts.avg : clean.reduce((a, b) => a + b, 0) / clean.length;
     const sec = Array.isArray(opts.secondary) ? opts.secondary.filter(isNum) : [];
-    const allVals = sec.length ? clean.concat(sec) : clean;
-    const maxVal = Math.max(...allVals, avg * 1.1, 1);
-    const minVal = Math.min(...allVals, 0);
-    const span = Math.max(maxVal - minVal, 1);
-
-    const xAt = (i) => padX + (i / (clean.length - 1)) * innerW;
-    const yAt = (v) => padY + innerH - ((v - minVal) / span) * innerH;
-
-    const strokeColor = opts.color || "#38bdf8";
-    const points = clean.map((v, i) => `${xAt(i).toFixed(1)},${yAt(v).toFixed(1)}`);
-    const linePath = `M ${points.join(" L ")}`;
-    const areaPath = `${linePath} L ${xAt(clean.length - 1).toFixed(1)},${(padY + innerH).toFixed(1)} L ${padX},${(padY + innerH).toFixed(1)} Z`;
-
+    const all = sec.length ? clean.concat(sec) : clean;
+    const maxV = Math.max(...all, avg * 1.15, 5);
+    const minV = 0;
+    const span = Math.max(maxV - minV, 1);
+    const xAt = (i, len) => padL + (i / Math.max(1, len - 1)) * iw;
+    const yAt = (v) => padT + ih - ((v - minV) / span) * ih;
+    const color = opts.color || "var(--cyan)";
+    const secColor = opts.secondaryColor || "var(--teal)";
+    const unit = opts.unit || "ms";
+    const midV = maxV / 2;
+    const yTicks = [maxV, midV, 0].map((val) => {
+      const yy = yAt(val);
+      const lbl = val >= 100 ? Math.round(val) : (val === 0 ? "0" : val.toFixed(1));
+      return `<line x1="${padL}" y1="${yy.toFixed(1)}" x2="${w - padR}" y2="${yy.toFixed(1)}" stroke="var(--border)" stroke-width="1"/>` +
+        `<text x="${padL - 6}" y="${(yy + 3).toFixed(1)}" font-size="9.5" fill="var(--text-muted)" text-anchor="end" class="mono">${lbl}</text>`;
+    }).join("");
+    const pts = clean.map((v, i) => `${xAt(i, clean.length).toFixed(1)},${yAt(v).toFixed(1)}`);
+    const linePath = `M ${pts.join(" L ")}`;
+    const areaPath = `${linePath} L ${xAt(clean.length - 1, clean.length).toFixed(1)},${(padT + ih).toFixed(1)} L ${padL},${(padT + ih).toFixed(1)} Z`;
     const avgY = yAt(avg).toFixed(1);
-    const spikeThreshold = Math.max(20, avg * 3);
-    const dots = clean
-      .map((v, i) => {
-        const isSpike = opts.markSpikes && v > spikeThreshold;
-        if (!isSpike) return "";
-        return `<circle cx="${xAt(i).toFixed(1)}" cy="${yAt(v).toFixed(1)}" r="3.2" fill="#ef4444" stroke="#070b14" stroke-width="1"/>`;
-      })
-      .join("");
-
-    let overlaySvg = "";
-    if (sec.length >= 2) {
-      const secPts = sec.map(
-        (v, i) => `${(padX + (i / (sec.length - 1)) * innerW).toFixed(1)},${yAt(v).toFixed(1)}`
-      );
-      overlaySvg = `<path d="M ${secPts.join(" L ")}" fill="none" stroke="${opts.secondaryColor || "#a78bfa"}" stroke-width="1.6" stroke-dasharray="3 2" opacity="0.85"/>`;
-    }
-
-    const gradId = `spg-${Math.random().toString(36).slice(2, 9)}`;
+    const secPath = sec.length >= 2
+      ? `<path d="M ${sec.map((v, i) => `${xAt(i, sec.length).toFixed(1)},${yAt(v).toFixed(1)}`).join(" L ")}" fill="none" stroke="${secColor}" stroke-width="1.4" stroke-dasharray="3 2" opacity="0.9"/>`
+      : "";
+    const hitCircles = clean.map((v, i) =>
+      `<circle class="pt-hit" cx="${xAt(i, clean.length).toFixed(1)}" cy="${yAt(v).toFixed(1)}" r="7" fill="transparent" data-tip="#${i + 1}: ${v.toFixed(1)} ${unit}"/>`
+    ).join("");
+    const spikes = opts.markSpikes
+      ? clean.map((v, i) => v > Math.max(20, avg * 3) ? `<circle cx="${xAt(i, clean.length).toFixed(1)}" cy="${yAt(v).toFixed(1)}" r="2.8" fill="var(--coral)"/>` : "").join("")
+      : "";
+    const secLegend = sec.length >= 2 && opts.secondaryLabel
+      ? `<span><i style="background:${secColor}"></i>${esc(opts.secondaryLabel)}</span>`
+      : "";
+    const primaryLegend = opts.primaryLabel || `avg ${fmt(avg, 1, " " + unit)}`;
     return `<div class="sparkline-box">
-      <svg class="sparkline-svg" viewBox="0 0 ${width} ${height}" preserveAspectRatio="none" role="img" aria-label="RTT sparkline">
-        <defs>
-          <linearGradient id="${gradId}" x1="0" y1="0" x2="0" y2="1">
-            <stop offset="0%" stop-color="${strokeColor}" stop-opacity="0.28"/>
-            <stop offset="100%" stop-color="${strokeColor}" stop-opacity="0.02"/>
-          </linearGradient>
-        </defs>
-        <line x1="${padX}" y1="${avgY}" x2="${width - padX}" y2="${avgY}" stroke="#475569" stroke-width="1" stroke-dasharray="4 3"/>
-        <path d="${areaPath}" fill="url(#${gradId})"/>
-        <path d="${linePath}" fill="none" stroke="${strokeColor}" stroke-width="2" stroke-linejoin="round" stroke-linecap="round"/>
-        ${overlaySvg}
-        ${dots}
+      <svg class="sparkline-svg" viewBox="0 0 ${w} ${h}">
+        ${yTicks}
+        <line x1="${padL}" y1="${avgY}" x2="${w - padR}" y2="${avgY}" stroke="var(--text-muted)" stroke-width="1" stroke-dasharray="3 3" opacity="0.45"/>
+        <path d="${areaPath}" fill="${color}" fill-opacity="0.08"/>
+        <path d="${linePath}" fill="none" stroke="${color}" stroke-width="1.75" stroke-linejoin="round" stroke-linecap="round"/>
+        ${secPath}${spikes}${hitCircles}
+        <text x="${padL}" y="${h - 4}" font-size="9" fill="var(--text-muted)" class="mono">#1</text>
+        <text x="${w - padR}" y="${h - 4}" font-size="9" fill="var(--text-muted)" text-anchor="end" class="mono">#${clean.length} (${esc(unit)})</text>
       </svg>
-      <div class="sparkline-legend">
-        <span>0 ms</span>
-        <span>${escapeHtml(opts.legendCenter || `avg ${fmt(avg, 1, " ms")}`)}</span>
-        <span>${escapeHtml(fmt(maxVal, 1, " ms"))}</span>
+      <div class="chart-legend">
+        <span><i style="background:${color}"></i>${esc(primaryLegend)}</span>
+        ${secLegend}
+        <span style="margin-left:auto" class="mono">${esc(opts.legendCenter || `max ${fmt(maxV, 1, " " + unit)}`)}</span>
       </div>
     </div>`;
   }
 
-  /* -------- Check Card Visualizers -------- */
+  function renderSpectrumSvg(networks, band, currentCh, recCh) {
+    const filtered = (Array.isArray(networks) ? networks : []).filter((n) => {
+      const b = n.band || (n.channel <= 14 ? "2.4 GHz" : n.channel <= 177 ? "5 GHz" : "6 GHz");
+      return b === band && isNum(n.channel);
+    });
+    const w = 440, h = 164, padL = 36, padR = 14, padT = 18, padB = 26;
+    const iw = w - padL - padR, ih = h - padT - padB;
+    const minDb = -100, maxDb = -25;
+    let minCh, maxCh, tickChs;
+    if (band === "2.4 GHz") {
+      minCh = -1; maxCh = 15; tickChs = [1, 3, 6, 9, 11, 13];
+    } else if (band === "5 GHz") {
+      minCh = 28; maxCh = 171; tickChs = [36, 48, 64, 100, 128, 149, 161];
+    } else {
+      minCh = 0; maxCh = 230; tickChs = [5, 37, 69, 101, 133, 165, 197];
+    }
+    const xCh = (ch) => padL + ((ch - minCh) / (maxCh - minCh)) * iw;
+    const yDb = (db) => padT + ((maxDb - Math.max(minDb, Math.min(maxDb, db))) / (maxDb - minDb)) * ih;
 
+    const grid = [-35, -55, -75, -95].map((db) =>
+      `<line x1="${padL}" y1="${yDb(db).toFixed(1)}" x2="${w - padR}" y2="${yDb(db).toFixed(1)}" stroke="var(--border)" stroke-width="1"/>` +
+      `<text x="${padL - 5}" y="${(yDb(db) + 3).toFixed(1)}" font-size="9" fill="var(--text-muted)" text-anchor="end" class="mono">${db}</text>`
+    ).join("");
+
+    const placedBoxes = [];
+    const hasRec = isNum(recCh) && recCh >= minCh && recCh <= maxCh;
+    const recX = hasRec ? xCh(recCh) : null;
+    if (hasRec) {
+      placedBoxes.push({ x: recX, y: padT - 4, w: 58 });
+    }
+    const recMark = hasRec
+      ? `<line x1="${recX.toFixed(1)}" y1="${padT}" x2="${recX.toFixed(1)}" y2="${padT + ih}" stroke="var(--emerald)" stroke-width="1.2" stroke-dasharray="4 3"/>` +
+        `<text x="${recX.toFixed(1)}" y="${padT - 5}" font-size="8.5" font-weight="600" fill="var(--emerald)" text-anchor="middle" class="mono">BEST ${recCh}</text>`
+      : "";
+
+    const entries = filtered.slice(0, 18).map((n) => {
+      const ch = n.channel;
+      const db = isNum(n.est_rssi_dbm) ? n.est_rssi_dbm : (isNum(n.signal_pct) ? n.signal_pct / 2 - 100 : -80);
+      const halfW = band === "2.4 GHz" ? 2.2 : (n.width_mhz >= 160 ? 15 : n.width_mhz >= 80 ? 7.5 : 3.8);
+      const isCur = isNum(currentCh) && ch === currentCh;
+      const lbl = maskStr(n.ssid || "(hidden)", "ssid");
+      return { n, ch, db, halfW, isCur, lbl, xc: xCh(ch), yp: yDb(db), x1: xCh(ch - halfW), x2: xCh(ch + halfW) };
+    });
+
+    const yb = yDb(minDb);
+    const curves = entries.map((e, idx) => {
+      const stroke = e.isCur ? "var(--cyan)" : (idx % 2 === 0 ? "var(--teal)" : "#71717a");
+      const fillOp = e.isCur ? 0.16 : 0.08;
+      const d = `M ${e.x1.toFixed(1)},${yb.toFixed(1)} Q ${e.x1.toFixed(1)},${e.yp.toFixed(1)} ${e.xc.toFixed(1)},${e.yp.toFixed(1)} Q ${e.x2.toFixed(1)},${e.yp.toFixed(1)} ${e.x2.toFixed(1)},${yb.toFixed(1)} Z`;
+      const widthTxt = isNum(e.n.width_mhz) ? ` · ${e.n.width_mhz} MHz` : "";
+      const tip = `${e.lbl} · Ch ${e.ch} · ${Math.round(e.db)} dBm${widthTxt}`;
+      return `<path d="${d}" fill="${stroke}" fill-opacity="${fillOp}" stroke="${stroke}" stroke-width="${e.isCur ? 1.8 : 1.2}" data-tip="${esc(tip)}" class="pt-hit"/>` +
+        `<circle cx="${e.xc.toFixed(1)}" cy="${e.yp.toFixed(1)}" r="2.5" fill="${stroke}" data-tip="${esc(tip)}" class="pt-hit"/>`;
+    }).join("");
+
+    // Render peak labels with horizontal collision check across two vertical stagger rows.
+    const labelCandidates = entries.slice().sort((a, b) => {
+      if (a.isCur !== b.isCur) return a.isCur ? -1 : 1;
+      return b.db - a.db;
+    });
+    const labels = [];
+    for (const e of labelCandidates) {
+      const shortLbl = e.lbl.length > 13 ? `${e.lbl.slice(0, 12)}…` : e.lbl;
+      const anchorX = Math.max(padL + 38, Math.min(w - padR - 38, e.xc));
+      const candidateYs = [Math.max(padT + 9, e.yp - 6), Math.max(padT + 9, e.yp - 17)];
+      let chosenY = null;
+      for (const cy of candidateYs) {
+        const collides = placedBoxes.some((b) => Math.abs(b.x - anchorX) < 58 && Math.abs(b.y - cy) < 11);
+        if (!collides) {
+          chosenY = cy;
+          break;
+        }
+      }
+      if (chosenY !== null) {
+        placedBoxes.push({ x: anchorX, y: chosenY, w: 58 });
+        const fill = e.isCur ? "var(--cyan)" : "var(--text-secondary)";
+        labels.push(`<text x="${anchorX.toFixed(1)}" y="${chosenY.toFixed(1)}" font-size="8.5" font-weight="${e.isCur ? 600 : 500}" fill="${fill}" text-anchor="middle">${esc(shortLbl)}</text>`);
+      }
+    }
+
+    const ticks = tickChs.map((c) =>
+      `<text x="${xCh(c).toFixed(1)}" y="${h - 8}" font-size="9" fill="var(--text-muted)" text-anchor="middle" class="mono">${c}</text>`
+    ).join("");
+
+    return `<div class="spectrum-box">
+      <svg class="spectrum-svg" viewBox="0 0 ${w} ${h}">
+        ${grid}${recMark}${curves}${labels.join("")}
+        <line x1="${padL}" y1="${padT + ih}" x2="${w - padR}" y2="${padT + ih}" stroke="var(--border-strong)" stroke-width="1"/>
+        ${ticks}
+        <text x="${padL}" y="${padT - 5}" font-size="8.5" fill="var(--text-muted)" class="mono">dBm</text>
+      </svg>
+    </div>`;
+  }
+
+  function renderSubscoreBar(label, value) {
+    const v = isNum(value) ? Math.max(0, Math.min(100, Math.round(value))) : 0;
+    const col = scoreColor(value);
+    return `<div class="sub-row"><span>${esc(label)}</span><div class="sub-track"><div class="sub-fill" style="width:${v}%;background:${col}"></div></div><span class="sub-val">${isNum(value) ? v : "—"}</span></div>`;
+  }
+
+  /* ==================== MODULE CARD RENDERERS ==================== */
   function renderWifiLink(m) {
     const L = t().labels;
     const sig = isNum(m.signal_pct) ? Math.max(0, Math.min(100, m.signal_pct)) : null;
     const tiles = [
       statTile(L.band, m.band || "—"),
-      statTile(L.channel, m.channel !== null && m.channel !== undefined ? String(m.channel) : "—"),
+      statTile(L.channel, m.channel ?? "—"),
       statTile(L.width, isNum(m.est_width_mhz) ? `${m.est_width_mhz} MHz` : "—"),
       statTile(L.rx, isNum(m.rx_mbps) ? `${fmt(m.rx_mbps, 0)} Mbps` : "—"),
       statTile(L.tx, isNum(m.tx_mbps) ? `${fmt(m.tx_mbps, 0)} Mbps` : "—"),
       statTile(L.rssi, isNum(m.est_rssi_dbm) ? `${m.est_rssi_dbm} dBm` : "—"),
     ].join("");
-
-    const signalMeter =
-      sig !== null
-        ? `<div class="meter-row">
-            <div class="meter-head">
-              <span>${escapeHtml(L.signal)}</span>
-              <strong>${escapeHtml(`${sig}%`)}${isNum(m.est_rssi_dbm) ? ` (${escapeHtml(`${m.est_rssi_dbm} dBm`)})` : ""}</strong>
-            </div>
-            <div class="meter-track">
-              <div class="meter-fill ${signalFillClass(sig)}" style="width:${sig}%"></div>
-            </div>
-          </div>`
-        : "";
-
+    const meter = sig !== null ? `<div class="meter-row"><div class="meter-head"><span>${esc(L.signal)}</span><strong>${sig}%${isNum(m.est_rssi_dbm) ? ` (${m.est_rssi_dbm} dBm)` : ""}</strong></div><div class="meter-track"><div class="meter-fill ${sig >= 70 ? "fill-green" : sig >= 50 ? "fill-amber" : "fill-red"}" style="width:${sig}%"></div></div></div>` : "";
     const pills = [
-      m.ssid ? kvPill(L.ssid, m.ssid) : "",
-      m.adapter ? kvPill(L.adapter, m.adapter) : "",
+      m.ssid ? kvPill(L.ssid, maskStr(m.ssid, "ssid")) : "",
+      m.wifi_gen ? kvPill(L.gen, m.wifi_gen, "pill-accent") : "",
       m.radio_type ? kvPill(L.radio, m.radio_type) : "",
-      m.state ? kvPill(L.state, m.state) : "",
-      m.bssid ? kvPill(L.bssid, m.bssid) : "",
-    ]
-      .filter(Boolean)
-      .join("");
-
-    return `<div class="stat-grid">${tiles}</div>${signalMeter}${pills ? `<div class="pill-row">${pills}</div>` : ""}`;
+      m.auth ? kvPill(L.auth, m.auth) : "",
+      m.adapter ? kvPill(L.adapter, m.adapter) : "",
+      m.bssid ? kvPill(L.bssid, maskStr(m.bssid, "mac")) : "",
+    ].filter(Boolean).join("");
+    return `<div class="stat-grid">${tiles}</div>${meter}${pills ? `<div class="pill-row">${pills}</div>` : ""}`;
   }
 
   function renderChannelScan(m) {
     const L = t().labels;
+    const nets = Array.isArray(m.networks) ? m.networks : [];
+    const bc = m.band_counts || {};
+    const c24 = bc["2.4 GHz"] ?? nets.filter((n) => (n.band || (n.channel <= 14 ? "2.4 GHz" : "5 GHz")) === "2.4 GHz").length;
+    const c5 = bc["5 GHz"] ?? nets.filter((n) => n.band === "5 GHz" || (n.channel >= 32 && n.channel <= 177)).length;
+    const c6 = bc["6 GHz"] ?? nets.filter((n) => n.band === "6 GHz" || n.channel > 177).length;
+
+    const activeBand = state.spectrumBand === "6 GHz" && c6 === 0 && c5 > 0 ? "5 GHz" : state.spectrumBand;
     const pills = [
-      m.current_channel !== null && m.current_channel !== undefined
-        ? kvPill(L.currentCh, String(m.current_channel), "pill-accent")
-        : "",
-      m.recommended_channel !== null && m.recommended_channel !== undefined
-        ? kvPill(L.recommendedCh, String(m.recommended_channel), "pill-green")
-        : "",
-      isNum(m.co_channel_count)
-        ? kvPill(L.coChannel, String(m.co_channel_count), m.co_channel_count > 0 ? "pill-amber" : "")
-        : "",
-      isNum(m.adjacent_count)
-        ? kvPill(L.adjacent, String(m.adjacent_count), m.adjacent_count >= 2 ? "pill-amber" : "")
-        : "",
-      Array.isArray(m.networks) ? kvPill(L.networksFound, String(m.networks.length)) : "",
-    ]
-      .filter(Boolean)
-      .join("");
+      m.current_channel != null ? kvPill(L.currentCh, `Ch ${m.current_channel}`, "pill-accent") : "",
+      m.recommended_channel != null ? kvPill(L.bestCh, `Ch ${m.recommended_channel}`, "pill-green") : "",
+      isNum(m.co_channel_count) ? kvPill(L.coCh, String(m.co_channel_count), m.co_channel_count > 0 ? "pill-amber" : "") : "",
+      isNum(m.adjacent_count) ? kvPill(L.adj, String(m.adjacent_count), m.adjacent_count >= 2 ? "pill-amber" : "") : "",
+    ].filter(Boolean).join("");
 
-    const countsObj = m.channel_counts && typeof m.channel_counts === "object" ? m.channel_counts : {};
-    const entries = Object.entries(countsObj)
-      .map(([ch, cnt]) => ({ ch: Number(ch), chStr: String(ch), cnt: Number(cnt) || 0 }))
-      .sort((a, b) => (Number.isFinite(a.ch) && Number.isFinite(b.ch) ? a.ch - b.ch : a.chStr.localeCompare(b.chStr)));
+    const tabs = `<div class="band-tabs">
+      ${["2.4 GHz", "5 GHz", "6 GHz"].map((b) => {
+        const cnt = b === "2.4 GHz" ? c24 : b === "5 GHz" ? c5 : c6;
+        return `<button type="button" class="band-tab ${activeBand === b ? "active" : ""}" data-band="${b}">${b} (${cnt})</button>`;
+      }).join("")}
+    </div>`;
 
-    let chartHtml = "";
-    if (entries.length > 0) {
-      const maxCnt = Math.max(...entries.map((e) => e.cnt), 1);
-      const curCh = m.current_channel !== null && m.current_channel !== undefined ? Number(m.current_channel) : null;
-      const recCh = m.recommended_channel !== null && m.recommended_channel !== undefined ? Number(m.recommended_channel) : null;
-      chartHtml = `<div class="bar-chart" style="--label-w:102px">${entries
-        .map((e) => {
-          const isCur = curCh !== null && e.ch === curCh;
-          const isRec = recCh !== null && e.ch === recCh;
-          const fill = isRec ? "fill-green" : isCur ? "fill-accent" : "fill-muted";
-          const pct = Math.max(4, Math.round((e.cnt / maxCnt) * 100));
-          const tags = [
-            isCur ? `<span class="tiny-tag pill-accent">${escapeHtml(L.current)}</span>` : "",
-            isRec ? `<span class="tiny-tag pill-green">${escapeHtml(L.best)}</span>` : "",
-          ]
-            .filter(Boolean)
-            .join(" ");
-          return `<div class="bar-row">
-            <div class="bar-label"><strong>CH ${escapeHtml(e.chStr)}</strong> ${tags}</div>
-            <div class="bar-track"><div class="bar-fill ${fill}" style="width:${pct}%"></div></div>
-            <div class="bar-val">${escapeHtml(String(e.cnt))}</div>
-          </div>`;
-        })
-        .join("")}</div>`;
-    } else {
-      chartHtml = `<div class="note-line">${escapeHtml(L.noNetworks)}</div>`;
-    }
+    const chart = nets.length > 0
+      ? renderSpectrumSvg(nets, activeBand, m.current_channel, m.recommended_channel)
+      : `<div class="note-line">${esc(L.noNets)}</div>`;
 
-    let detailsHtml = "";
-    if (Array.isArray(m.networks) && m.networks.length > 0) {
-      const topNets = m.networks
-        .slice()
-        .sort((a, b) => (b.signal_pct || 0) - (a.signal_pct || 0))
-        .slice(0, 12);
-      const rows = topNets
-        .map(
-          (n) => `<tr>
-            <td>${escapeHtml(n.ssid || "(hidden)")}</td>
-            <td class="num">${escapeHtml(n.channel !== null && n.channel !== undefined ? String(n.channel) : "—")}</td>
-            <td class="num">${escapeHtml(isNum(n.signal_pct) ? `${n.signal_pct}%` : "—")}</td>
-            <td>${escapeHtml(n.band || "—")}</td>
-          </tr>`
-        )
-        .join("");
-      detailsHtml = `<details class="sub-details">
-        <summary>${escapeHtml(L.showNetworks)} (${m.networks.length})</summary>
-        <div class="data-table-wrap">
-          <table class="data-table">
-            <thead><tr><th>SSID</th><th style="text-align:right">${escapeHtml(L.channel)}</th><th style="text-align:right">${escapeHtml(L.signal)}</th><th>${escapeHtml(L.band)}</th></tr></thead>
-            <tbody>${rows}</tbody>
-          </table>
-        </div>
-      </details>`;
-    }
+    const table = nets.length > 0
+      ? `<details class="sub-details"><summary>${esc(L.showNets)} (${nets.length})</summary><div class="data-table-wrap"><table class="data-table"><thead><tr><th>SSID</th><th style="text-align:right">Ch</th><th style="text-align:right">${esc(L.signal)}</th><th>${esc(L.band)}</th></tr></thead><tbody>${nets.slice().sort((a, b) => (b.signal_pct || 0) - (a.signal_pct || 0)).slice(0, 12).map((n) => `<tr><td>${esc(maskStr(n.ssid || "(hidden)", "ssid"))}</td><td class="num">${esc(n.channel ?? "—")}</td><td class="num">${esc(isNum(n.signal_pct) ? `${n.signal_pct}%` : "—")}</td><td>${esc(n.band || "—")}</td></tr>`).join("")}</tbody></table></div></details>`
+      : "";
 
-    return `${pills ? `<div class="pill-row">${pills}</div>` : ""}${chartHtml}${detailsHtml}`;
+    return `${pills ? `<div class="pill-row">${pills}</div>` : ""}${tabs}${chart}${table}`;
   }
 
-  function renderGatewayPing(m) {
-    const L = t().labels;
-    const spark = renderSparklineSvg(m.samples_ms, {
-      avg: m.avg_ms,
-      color: "#38bdf8",
-      markSpikes: true,
-    });
-    const pills = [
-      m.target ? kvPill(L.target, m.target) : "",
-      kvPill(L.min, fmt(m.min_ms, 1, " ms")),
-      kvPill(L.avg, fmt(m.avg_ms, 1, " ms")),
-      kvPill(L.max, fmt(m.max_ms, 1, " ms"), isNum(m.max_ms) && m.max_ms >= 40 ? "pill-amber" : ""),
-      kvPill(L.jitter, fmt(m.jitter_ms, 1, " ms"), isNum(m.jitter_ms) && m.jitter_ms >= 10 ? "pill-amber" : ""),
-      kvPill(L.loss, fmt(m.loss_pct, 0, "%"), isNum(m.loss_pct) && m.loss_pct > 0 ? "pill-red" : "pill-green"),
-      kvPill(L.spikes, isNum(m.spikes) ? String(m.spikes) : "—", isNum(m.spikes) && m.spikes > 0 ? "pill-amber" : ""),
-    ]
-      .filter(Boolean)
-      .join("");
-    return `${spark}<div class="pill-row">${pills}</div>`;
-  }
-
-  function renderInternetPing(m) {
-    const L = t().labels;
+  function renderPing(m, isInet) {
+    const samples = Array.isArray(m.samples_ms) ? m.samples_ms : [];
     const targets = Array.isArray(m.targets) ? m.targets : [];
-    const primarySamples = Array.isArray(m.samples_ms)
-      ? m.samples_ms
-      : targets[0] && Array.isArray(targets[0].samples_ms)
-        ? targets[0].samples_ms
-        : [];
-    const secondarySamples = targets[1] && Array.isArray(targets[1].samples_ms) ? targets[1].samples_ms : null;
-
-    const spark = renderSparklineSvg(primarySamples, {
-      avg: m.avg_ms,
-      color: "#38bdf8",
-      secondary: secondarySamples,
-      secondaryColor: "#a78bfa",
-      markSpikes: true,
-      legendCenter:
-        targets.length >= 2
-          ? `${targets[0].target || "T1"} / ${targets[1].target || "T2"}`
-          : `avg ${fmt(m.avg_ms, 1, " ms")}`,
-    });
-
-    let tableHtml = "";
-    if (targets.length > 0) {
-      const rows = targets
-        .map(
-          (tgt) => `<tr>
-            <td class="mono"><strong>${escapeHtml(tgt.target || "—")}</strong></td>
-            <td class="num">${escapeHtml(fmt(tgt.min_ms, 1, " ms"))}</td>
-            <td class="num">${escapeHtml(fmt(tgt.avg_ms, 1, " ms"))}</td>
-            <td class="num">${escapeHtml(fmt(tgt.max_ms, 1, " ms"))}</td>
-            <td class="num">${escapeHtml(fmt(tgt.jitter_ms, 1, " ms"))}</td>
-            <td class="num" style="color:${isNum(tgt.loss_pct) && tgt.loss_pct > 0 ? "#fca5a5" : "#86efac"}">${escapeHtml(fmt(tgt.loss_pct, 0, "%"))}</td>
-          </tr>`
-        )
-        .join("");
-      tableHtml = `<div class="data-table-wrap">
-        <table class="data-table">
-          <thead><tr>
-            <th>${escapeHtml(L.target)}</th>
-            <th style="text-align:right">${escapeHtml(L.min)}</th>
-            <th style="text-align:right">${escapeHtml(L.avg)}</th>
-            <th style="text-align:right">${escapeHtml(L.max)}</th>
-            <th style="text-align:right">${escapeHtml(L.jitter)}</th>
-            <th style="text-align:right">${escapeHtml(L.loss)}</th>
-          </tr></thead>
-          <tbody>${rows}</tbody>
-        </table>
-      </div>`;
-    }
-
+    const sec = isInet && targets[1] ? targets[1].samples_ms : null;
+    const primaryLbl = isInet && targets[0] ? `${targets[0].target} (${fmt(targets[0].avg_ms, 1, " ms")})` : `avg ${fmt(m.avg_ms, 1, " ms")}`;
+    const secondaryLbl = isInet && targets[1] ? `${targets[1].target} (${fmt(targets[1].avg_ms, 1, " ms")})` : null;
+    const spark = renderSparkline(samples, { avg: m.avg_ms, color: isInet ? "var(--cyan)" : "var(--teal)", secondary: sec, secondaryColor: "#f59e0b", markSpikes: true, primaryLabel: primaryLbl, secondaryLabel: secondaryLbl });
     const pills = [
-      kvPill(L.avg, fmt(m.avg_ms, 1, " ms")),
-      kvPill(L.max, fmt(m.max_ms, 1, " ms")),
-      kvPill(L.jitter, fmt(m.jitter_ms, 1, " ms")),
-      kvPill(L.loss, fmt(m.loss_pct, 0, "%"), isNum(m.loss_pct) && m.loss_pct > 0 ? "pill-red" : "pill-green"),
-    ].join("");
-
-    return `${spark}${tableHtml}<div class="pill-row">${pills}</div>`;
+      !isInet && m.target ? kvPill("GW", maskStr(m.target, "ip")) : "",
+      kvPill("avg", fmt(m.avg_ms, 1, " ms")),
+      isNum(m.p95_ms) ? kvPill("p95", fmt(m.p95_ms, 1, " ms")) : "",
+      kvPill("max", fmt(m.max_ms, 1, " ms"), isNum(m.max_ms) && m.max_ms >= 60 ? "pill-amber" : ""),
+      kvPill("jitter", fmt(m.jitter_ms, 1, " ms"), isNum(m.jitter_ms) && m.jitter_ms >= 10 ? "pill-amber" : ""),
+      kvPill("loss", fmt(m.loss_pct, 0, "%"), isNum(m.loss_pct) && m.loss_pct > 0 ? "pill-red" : "pill-green"),
+    ].filter(Boolean).join("");
+    const table = isInet && targets.length > 0
+      ? `<div class="data-table-wrap"><table class="data-table"><thead><tr><th>Target</th><th style="text-align:right">Avg</th><th style="text-align:right">p95</th><th style="text-align:right">Jitter</th><th style="text-align:right">Loss</th></tr></thead><tbody>${targets.map((tg) => `<tr><td class="mono"><strong>${esc(tg.target)}</strong></td><td class="num">${esc(fmt(tg.avg_ms, 1, " ms"))}</td><td class="num">${esc(fmt(tg.p95_ms, 1, " ms"))}</td><td class="num">${esc(fmt(tg.jitter_ms, 1, " ms"))}</td><td class="num" style="color:${tg.loss_pct > 0 ? "var(--coral)" : "var(--emerald)"}">${esc(fmt(tg.loss_pct, 0, "%"))}</td></tr>`).join("")}</tbody></table></div>`
+      : "";
+    return `${spark}${table}<div class="pill-row">${pills}</div>`;
   }
 
   function renderBufferbloat(m) {
     const L = t().labels;
-    const idle = isNum(m.idle_avg_ms) ? m.idle_avg_ms : null;
-    const loaded = isNum(m.loaded_avg_ms) ? m.loaded_avg_ms : null;
-    const delta = isNum(m.delta_ms) ? m.delta_ms : null;
-    const grade = String(m.bloat_grade || "—").toUpperCase();
-    const scaleMax = Math.max(idle || 0, loaded || 0, 20);
-    const idlePct = idle !== null ? Math.max(3, Math.round((idle / scaleMax) * 100)) : 0;
-    const loadedPct = loaded !== null ? Math.max(3, Math.round((loaded / scaleMax) * 100)) : 0;
-    const loadedFill =
-      delta !== null && delta >= 60 ? "fill-red" : delta !== null && delta >= 30 ? "fill-amber" : "fill-green";
-
+    const idle = m.idle_avg_ms, dlL = m.download_loaded_avg_ms ?? m.loaded_avg_ms, ulL = m.upload_loaded_avg_ms;
+    const maxV = Math.max(idle || 0, dlL || 0, ulL || 0, 20);
+    const barRow = (lbl, val, delta, grade) => {
+      if (!isNum(val)) return "";
+      const pct = Math.max(3, Math.round((val / maxV) * 100));
+      const fill = isNum(delta) && delta >= 60 ? "fill-red" : isNum(delta) && delta >= 30 ? "fill-amber" : "fill-green";
+      return `<div class="meter-row"><div class="meter-head"><span>${esc(lbl)}${grade ? ` (${esc(grade)})` : ""}</span><strong>${fmt(val, 1, " ms")}${isNum(delta) ? ` (+${fmt(delta, 1)})` : ""}</strong></div><div class="meter-track"><div class="meter-fill ${lbl === L.idle ? "fill-accent" : fill}" style="width:${pct}%"></div></div></div>`;
+    };
+    const culpritMap = { local_wifi_or_router: L.culpritLocal, isp_wan_modem: L.culpritIsp, none: L.culpritNone };
+    const culpritTxt = culpritMap[m.culprit_segment];
+    const speedRes = state.resultsById.speed_test;
+    const sqmHtml = (isNum(m.delta_ms) && m.delta_ms >= 30 && speedRes && speedRes.metrics && isNum(speedRes.metrics.download_mbps) && isNum(speedRes.metrics.upload_mbps))
+      ? `<div class="sqm-box"><strong>${esc(L.sqmRec)}:</strong> ↓ ${esc(fmt(speedRes.metrics.download_mbps * 0.9, speedRes.metrics.download_mbps * 0.9 < 100 ? 1 : 0, " Mbps"))} / ↑ ${esc(fmt(speedRes.metrics.upload_mbps * 0.9, speedRes.metrics.upload_mbps * 0.9 < 100 ? 1 : 0, " Mbps"))}</div>`
+      : "";
     return `<div class="bloat-head">
-      <div>
-        <div class="stat-tile-label">${escapeHtml(L.delta)}</div>
-        <div class="bloat-delta-num">${delta !== null ? `+${escapeHtml(fmt(delta, 1, " ms"))}` : "—"}</div>
-        ${m.target ? `<div class="stat-tile-sub mono">${escapeHtml(m.target)}</div>` : ""}
-      </div>
-      <div class="bloat-grade ${gradeClass(grade)}" title="${escapeHtml(L.grade)}">${escapeHtml(grade)}</div>
+      <div><div class="stat-tile-label">${esc(L.delta)}</div><div class="bloat-delta-num">${isNum(m.delta_ms) ? `+${fmt(m.delta_ms, 1, " ms")}` : "—"}</div>${culpritTxt ? `<div class="stat-tile-sub">${esc(L.culprit)}: ${esc(culpritTxt)}</div>` : ""}</div>
+      <div class="bloat-grade ${gradeClass(m.bloat_grade)}">${esc(m.bloat_grade || "—")}</div>
     </div>
-    <div class="meter-row">
-      <div class="meter-head"><span>${escapeHtml(L.idle)}</span><strong>${escapeHtml(fmt(idle, 1, " ms"))}</strong></div>
-      <div class="meter-track"><div class="meter-fill fill-accent" style="width:${idlePct}%"></div></div>
-    </div>
-    <div class="meter-row">
-      <div class="meter-head"><span>${escapeHtml(L.loaded)}</span><strong>${escapeHtml(fmt(loaded, 1, " ms"))}</strong></div>
-      <div class="meter-track"><div class="meter-fill ${loadedFill}" style="width:${loadedPct}%"></div></div>
-    </div>`;
+    ${barRow(L.idle, idle, null, null)}
+    ${barRow(L.dlLoad, dlL, m.download_delta_ms ?? m.delta_ms, m.download_grade)}
+    ${barRow(L.ulLoad, ulL, m.upload_delta_ms, m.upload_grade)}
+    ${sqmHtml}`;
   }
 
   function renderTraceroute(m) {
-    const L = t().labels;
     const hops = Array.isArray(m.hops) ? m.hops : [];
-    const maxHopMs = Math.max(
-      ...hops.map((h) => (isNum(h.avg_ms) ? h.avg_ms : 0)),
-      10
-    );
-    const jumpHop = isNum(m.max_jump_hop) ? m.max_jump_hop : null;
-
+    if (!hops.length) return `<div class="note-line">${esc(t().labels.noData)}</div>`;
+    const maxMs = Math.max(...hops.map((h) => (isNum(h.avg_ms) ? h.avg_ms : 0)), 10);
     const pills = [
-      m.target ? kvPill(L.target, m.target) : "",
-      isNum(m.router_ms) ? kvPill(L.routerMs, fmt(m.router_ms, 1, " ms")) : "",
-      isNum(m.isp_entry_ms) ? kvPill(L.ispMs, fmt(m.isp_entry_ms, 1, " ms")) : "",
-      isNum(m.max_jump_ms)
-        ? kvPill(L.maxJump, `+${fmt(m.max_jump_ms, 1, " ms")}${jumpHop ? ` (#${jumpHop})` : ""}`, m.max_jump_ms >= 40 ? "pill-amber" : "")
-        : "",
-    ]
-      .filter(Boolean)
-      .join("");
+      isNum(m.router_ms) ? kvPill("Router", fmt(m.router_ms, 1, " ms")) : "",
+      isNum(m.isp_entry_ms) ? kvPill("ISP", fmt(m.isp_entry_ms, 1, " ms")) : "",
+      isNum(m.max_jump_ms) ? kvPill("Max Jump", `+${fmt(m.max_jump_ms, 1, " ms")}`, m.max_jump_ms >= 40 ? "pill-amber" : "") : "",
+    ].filter(Boolean).join("");
+    const rows = hops.map((h) => {
+      const to = Boolean(h.timeout) || (!h.ip && !isNum(h.avg_ms));
+      const pct = isNum(h.avg_ms) ? Math.max(3, Math.round((h.avg_ms / maxMs) * 100)) : 0;
+      const fill = h.avg_ms < 20 ? "fill-green" : h.avg_ms < 50 ? "fill-accent" : h.avg_ms < 100 ? "fill-amber" : "fill-red";
+      const scopeTag = h.scope === "cgnat" ? `<span class="tiny-tag pill-amber">CGNAT</span>` : (h.hop === 1 ? `<span class="tiny-tag pill-accent">GW</span>` : (h.scope === "private" ? `<span class="tiny-tag pill-neutral">LAN</span>` : ""));
+      return `<tr><td class="num muted">${esc(h.hop)}</td><td class="mono">${to ? "* timeout" : esc(maskStr(h.ip, "ip"))}</td><td class="num">${to ? "—" : esc(fmt(h.avg_ms, 1, " ms"))}</td><td class="hop-bar-cell"><div class="hop-bar-track">${to ? "" : `<div class="hop-bar-fill ${fill}" style="width:${pct}%"></div>`}</div></td><td>${scopeTag}</td></tr>`;
+    }).join("");
+    return `${pills ? `<div class="pill-row">${pills}</div>` : ""}<div class="data-table-wrap"><table class="data-table"><thead><tr><th style="text-align:right">#</th><th>IP</th><th style="text-align:right">RTT</th><th>Latency</th><th>Tag</th></tr></thead><tbody>${rows}</tbody></table></div>`;
+  }
 
-    if (hops.length === 0) {
-      return `${pills ? `<div class="pill-row">${pills}</div>` : ""}<div class="note-line">${escapeHtml(t().noData)}</div>`;
-    }
-
-    let ispTagged = false;
-    const rows = hops
-      .map((h) => {
-        const isTimeout = Boolean(h.timeout) || (!h.ip && !isNum(h.avg_ms));
-        const pct = isNum(h.avg_ms) ? Math.max(3, Math.round((h.avg_ms / maxHopMs) * 100)) : 0;
-        const tags = [];
-        if (h.hop === 1) {
-          tags.push(`<span class="tiny-tag pill-accent">${escapeHtml(L.routerTag)}</span>`);
-        } else if (!ispTagged && !isTimeout) {
-          ispTagged = true;
-          tags.push(`<span class="tiny-tag pill-purple">${escapeHtml(L.ispTag)}</span>`);
-        }
-        if (jumpHop !== null && h.hop === jumpHop && isNum(m.max_jump_ms) && m.max_jump_ms >= 15) {
-          tags.push(`<span class="tiny-tag pill-amber">${escapeHtml(L.jumpTag)}</span>`);
-        }
-
-        return `<tr>
-          <td class="num muted">${escapeHtml(String(h.hop ?? "—"))}</td>
-          <td class="mono">${isTimeout ? `<span class="muted">${escapeHtml(L.timeout)}</span>` : escapeHtml(h.ip || "—")}</td>
-          <td class="num">${isTimeout ? "—" : escapeHtml(fmt(h.avg_ms, 1, " ms"))}</td>
-          <td class="hop-bar-cell">
-            <div class="hop-bar-track">
-              ${isTimeout ? "" : `<div class="hop-bar-fill ${latencyFillClass(h.avg_ms)}" style="width:${pct}%"></div>`}
-            </div>
-          </td>
-          <td>${tags.join(" ")}</td>
-        </tr>`;
-      })
-      .join("");
-
-    return `${pills ? `<div class="pill-row">${pills}</div>` : ""}
-    <div class="data-table-wrap">
-      <table class="data-table">
-        <thead><tr>
-          <th style="text-align:right">${escapeHtml(L.hop)}</th>
-          <th>${escapeHtml(L.ip)}</th>
-          <th style="text-align:right">${escapeHtml(L.latency)}</th>
-          <th>${escapeHtml(L.bar)}</th>
-          <th>${escapeHtml(L.tag)}</th>
-        </tr></thead>
-        <tbody>${rows}</tbody>
-      </table>
-    </div>`;
+  function renderNetEnv(m) {
+    const L = t().labels;
+    const tiles = [
+      statTile(L.ipv4, m.ipv4_available ? "OK" : "OFF", isNum(m.ipv4_rtt_ms) ? `${m.ipv4_rtt_ms} ms` : ""),
+      statTile(L.ipv6, m.ipv6_available ? "OK" : "OFF", isNum(m.ipv6_rtt_ms) ? `${m.ipv6_rtt_ms} ms` : ""),
+      statTile(L.nat, m.nat_type || "—"),
+      statTile(L.mtu, isNum(m.path_mtu) ? String(m.path_mtu) : "—", isNum(m.path_mtu) ? (m.path_mtu >= 1492 ? "Optimal" : "Reduced") : "ICMP blocked"),
+    ].join("");
+    const pills = [
+      m.preferred_stack ? kvPill(L.stack, m.preferred_stack, "pill-accent") : "",
+      m.local_ip ? kvPill("LAN IP", maskStr(m.local_ip, "ip")) : "",
+      m.public_ip ? kvPill("WAN IP", maskStr(m.public_ip, "ip")) : "",
+      m.edge_colo ? kvPill(L.edge, m.edge_colo, "pill-teal") : "",
+    ].filter(Boolean).join("");
+    return `<div class="stat-grid">${tiles}</div>${pills ? `<div class="pill-row">${pills}</div>` : ""}`;
   }
 
   function renderDnsBench(m) {
     const L = t().labels;
-    const results = Array.isArray(m.results) ? m.results.slice() : [];
-    results.sort((a, b) => {
-      const av = isNum(a.avg_ms) ? a.avg_ms : Number.POSITIVE_INFINITY;
-      const bv = isNum(b.avg_ms) ? b.avg_ms : Number.POSITIVE_INFINITY;
-      return av - bv;
-    });
-
+    const rows = (Array.isArray(m.results) ? m.results : []).slice().sort((a, b) => (isNum(a.avg_ms) ? a.avg_ms : 9e9) - (isNum(b.avg_ms) ? b.avg_ms : 9e9));
+    const maxMs = Math.max(...rows.map((r) => (isNum(r.avg_ms) ? r.avg_ms : 0)), 10);
+    const bars = rows.map((r) => {
+      const pct = isNum(r.avg_ms) ? Math.max(4, Math.round((r.avg_ms / maxMs) * 100)) : 0;
+      const isFast = r.ip === m.fastest_ip && isNum(r.avg_ms);
+      const fill = !isNum(r.avg_ms) ? "fill-red" : isFast ? "fill-green" : r.is_system ? "fill-accent" : "fill-muted";
+      return `<div class="bar-row"><div class="bar-label"><strong>${esc(r.label)}</strong>${r.is_system ? ` <span class="tiny-tag pill-accent">SYS</span>` : ""}</div><div class="bar-track"><div class="bar-fill ${fill}" style="width:${pct}%"></div></div><div class="bar-val">${esc(isNum(r.avg_ms) ? fmt(r.avg_ms, 1, " ms") : "ERR")}</div></div>`;
+    }).join("");
     const pills = [
-      m.fastest_label ? kvPill(L.fastest, `${m.fastest_label} (${fmt(m.fastest_ms, 1, " ms")})`, "pill-green") : "",
-      m.system_dns ? kvPill(L.system, m.system_dns, "pill-accent") : "",
-    ]
-      .filter(Boolean)
-      .join("");
-
-    if (results.length === 0) {
-      return `${pills ? `<div class="pill-row">${pills}</div>` : ""}<div class="note-line">${escapeHtml(t().noData)}</div>`;
-    }
-
-    const maxMs = Math.max(...results.map((r) => (isNum(r.avg_ms) ? r.avg_ms : 0)), 10);
-    const fastestIp = m.fastest_ip || (results[0] && results[0].ip);
-
-    const bars = results
-      .map((r) => {
-        const isFastest = fastestIp && r.ip === fastestIp && isNum(r.avg_ms);
-        const isSys = Boolean(r.is_system);
-        const fill = !isNum(r.avg_ms) ? "fill-red" : isFastest ? "fill-green" : isSys ? "fill-accent" : "fill-muted";
-        const pct = isNum(r.avg_ms) ? Math.max(4, Math.round((r.avg_ms / maxMs) * 100)) : 0;
-        const badges = [
-          isFastest ? `<span class="tiny-tag pill-green">${escapeHtml(L.fastest)}</span>` : "",
-          isSys ? `<span class="tiny-tag pill-accent">${escapeHtml(L.system)}</span>` : "",
-          r.failures > 0 ? `<span class="tiny-tag pill-red">${escapeHtml(`${r.failures} ${L.failures}`)}</span>` : "",
-        ]
-          .filter(Boolean)
-          .join(" ");
-
-        return `<div class="bar-row" style="--label-w:145px">
-          <div class="bar-label" title="${escapeHtml(`${r.label || ""} (${r.ip || ""})`)}">
-            <strong>${escapeHtml(r.label || r.ip || "—")}</strong> ${badges}
-          </div>
-          <div class="bar-track"><div class="bar-fill ${fill}" style="width:${pct}%"></div></div>
-          <div class="bar-val">${escapeHtml(isNum(r.avg_ms) ? fmt(r.avg_ms, 1, " ms") : "ERR")}</div>
-        </div>`;
-      })
-      .join("");
-
+      m.nxdomain_hijacked === true ? kvPill(L.hijack, L.hijacked, "pill-red") : (m.nxdomain_hijacked === false ? kvPill(L.hijack, L.clean, "pill-green") : ""),
+      m.dnssec_validated === true ? kvPill(L.dnssec, L.supported, "pill-green") : "",
+      isNum(m.doh_ms) ? kvPill(L.doh, fmt(m.doh_ms, 1, " ms"), "pill-teal") : "",
+    ].filter(Boolean).join("");
     return `${pills ? `<div class="pill-row">${pills}</div>` : ""}<div class="bar-chart">${bars}</div>`;
   }
 
   function renderSpeedTest(m) {
     const L = t().labels;
     const tiles = `<div class="speed-pair">
-      <div class="speed-tile down">
-        <div class="speed-dir">↓ ${escapeHtml(L.download)}</div>
-        <div class="speed-num">${escapeHtml(isNum(m.download_mbps) ? fmt(m.download_mbps, 1) : "—")}<span class="speed-unit">Mbps</span></div>
-      </div>
-      <div class="speed-tile up">
-        <div class="speed-dir">↑ ${escapeHtml(L.upload)}</div>
-        <div class="speed-num">${escapeHtml(isNum(m.upload_mbps) ? fmt(m.upload_mbps, 1) : "—")}<span class="speed-unit">Mbps</span></div>
-      </div>
+      <div class="speed-tile down"><div class="speed-dir">↓ ${esc(L.down)}</div><div class="speed-num">${esc(isNum(m.download_mbps) ? fmt(m.download_mbps, 1) : "—")}<span class="speed-unit">Mbps</span></div><div class="speed-sub">${isNum(m.download_p90_mbps) ? `p90 ${fmt(m.download_p90_mbps, 1)} · peak ${fmt(m.download_peak_mbps, 1)}` : ""}</div></div>
+      <div class="speed-tile up"><div class="speed-dir">↑ ${esc(L.up)}</div><div class="speed-num">${esc(isNum(m.upload_mbps) ? fmt(m.upload_mbps, 1) : "—")}<span class="speed-unit">Mbps</span></div><div class="speed-sub">${isNum(m.upload_p90_mbps) ? `p90 ${fmt(m.upload_p90_mbps, 1)} · peak ${fmt(m.upload_peak_mbps, 1)}` : ""}</div></div>
     </div>`;
-
+    const curve = Array.isArray(m.download_curve_mbps) && m.download_curve_mbps.length >= 2
+      ? renderSparkline(m.download_curve_mbps, { avg: m.download_mbps, color: "var(--cyan)", secondary: m.upload_curve_mbps, secondaryColor: "var(--teal)", unit: "Mbps", primaryLabel: L.down, secondaryLabel: L.up })
+      : "";
     const pills = [
-      kvPill(L.ttfb, fmt(m.ttfb_ms, 1, " ms")),
-      isNum(m.download_bytes) ? kvPill(`↓ ${L.payload}`, fmtBytesMb(m.download_bytes)) : "",
-      isNum(m.upload_bytes) ? kvPill(`↑ ${L.payload}`, fmtBytesMb(m.upload_bytes)) : "",
-    ]
-      .filter(Boolean)
-      .join("");
-
-    return `${tiles}<div class="pill-row">${pills}</div>`;
+      kvPill(L.ttfb, fmt(m.ttfb_ms, 0, " ms")),
+      isNum(m.streams) ? kvPill(L.streams, String(m.streams)) : "",
+      m.edge_colo ? kvPill(L.edge, `${m.edge_colo}${m.ip_version ? ` · ${m.ip_version}` : ""}`, "pill-teal") : "",
+    ].filter(Boolean).join("");
+    return `${tiles}${curve}<div class="pill-row">${pills}</div>`;
   }
 
   function renderBandwidth(m) {
     const L = t().labels;
-    const tiles = `<div class="stat-grid">
-      ${statTile(L.downRate, isNum(m.down_kbps) ? `${fmt(m.down_kbps, 1)} kbps` : "—")}
-      ${statTile(L.upRate, isNum(m.up_kbps) ? `${fmt(m.up_kbps, 1)} kbps` : "—")}
-    </div>`;
-    const pills = [
-      m.interface ? kvPill(L.iface, m.interface) : "",
-      isNum(m.sample_seconds) ? kvPill(L.sampleWindow, `${fmt(m.sample_seconds, 1)}s`) : "",
-    ]
-      .filter(Boolean)
-      .join("");
-
+    const tiles = `<div class="stat-grid">${statTile(L.down, isNum(m.down_kbps) ? `${fmt(m.down_kbps, 1)} kbps` : "—")}${statTile(L.up, isNum(m.up_kbps) ? `${fmt(m.up_kbps, 1)} kbps` : "—")}</div>`;
     const procs = Array.isArray(m.top_processes) ? m.top_processes : [];
-    let procHtml = "";
-    if (procs.length > 0) {
-      const maxConn = Math.max(...procs.map((p) => Number(p.connections) || 0), 1);
-      procHtml = `<div>
-        <div class="stat-tile-label" style="margin-bottom:6px">${escapeHtml(L.topProcs)}</div>
-        <div class="bar-chart" style="--label-w:140px">
-          ${procs
-            .map((p) => {
-              const cnt = Number(p.connections) || 0;
-              const pct = Math.max(4, Math.round((cnt / maxConn) * 100));
-              return `<div class="bar-row">
-                <div class="bar-label" title="${escapeHtml(p.name || "unknown")}"><strong>${escapeHtml(p.name || "unknown")}</strong></div>
-                <div class="bar-track"><div class="bar-fill fill-accent" style="width:${pct}%"></div></div>
-                <div class="bar-val">${escapeHtml(`${cnt} ${L.conns}`)}</div>
-              </div>`;
-            })
-            .join("")}
-        </div>
-      </div>`;
-    } else {
-      procHtml = `<div class="note-line">${escapeHtml(L.noProcs)}</div>`;
-    }
-
-    return `${tiles}${pills ? `<div class="pill-row">${pills}</div>` : ""}${procHtml}`;
+    const maxC = Math.max(...procs.map((p) => p.connections || 0), 1);
+    const procHtml = procs.length
+      ? `<div class="bar-chart">${procs.map((p) => `<div class="bar-row"><div class="bar-label"><strong>${esc(p.name)}</strong></div><div class="bar-track"><div class="bar-fill fill-accent" style="width:${Math.max(4, Math.round((p.connections / maxC) * 100))}%"></div></div><div class="bar-val">${p.connections} ${L.conns}</div></div>`).join("")}</div>`
+      : `<div class="note-line">${esc(L.noProcs)}</div>`;
+    return `${tiles}${procHtml}`;
   }
 
-  function renderCheckBody(result) {
-    const m = result.metrics || {};
+  function renderCardBody(res) {
+    const m = res.metrics || {};
     let html = "";
-    switch (result.id) {
-      case "wifi_link":
-        html = renderWifiLink(m);
-        break;
-      case "channel_scan":
-        html = renderChannelScan(m);
-        break;
-      case "gateway_ping":
-        html = renderGatewayPing(m);
-        break;
-      case "internet_ping":
-        html = renderInternetPing(m);
-        break;
-      case "bufferbloat":
-        html = renderBufferbloat(m);
-        break;
-      case "traceroute":
-        html = renderTraceroute(m);
-        break;
-      case "dns_bench":
-        html = renderDnsBench(m);
-        break;
-      case "speed_test":
-        html = renderSpeedTest(m);
-        break;
-      case "bandwidth":
-        html = renderBandwidth(m);
-        break;
-      default:
-        html = `<div class="note-line">${escapeHtml(t().noData)}</div>`;
+    switch (res.id) {
+      case "wifi_link": html = renderWifiLink(m); break;
+      case "channel_scan": html = renderChannelScan(m); break;
+      case "gateway_ping": html = renderPing(m, false); break;
+      case "internet_ping": html = renderPing(m, true); break;
+      case "bufferbloat": html = renderBufferbloat(m); break;
+      case "traceroute": html = renderTraceroute(m); break;
+      case "net_env": html = renderNetEnv(m); break;
+      case "dns_bench": html = renderDnsBench(m); break;
+      case "speed_test": html = renderSpeedTest(m); break;
+      case "bandwidth": html = renderBandwidth(m); break;
+      default: html = `<div class="note-line">${esc(t().labels.noData)}</div>`;
     }
-
-    if (result.error) {
-      html += `<div class="error-box">${escapeHtml(result.error)}</div>`;
-    }
+    if (res.error) html += `<div class="error-box">${esc(res.error)}</div>`;
     return html;
   }
 
-  /* -------- Top-level UI Rendering -------- */
+  /* ==================== VIEW RENDERING ==================== */
+  function renderStatic() {
+    const d = t();
+    document.documentElement.lang = state.lang === "zh" ? "zh-CN" : state.lang;
+    document.documentElement.dataset.theme = state.theme;
 
-  function renderStaticText() {
-    const dict = t();
-    document.documentElement.lang = state.lang === "zh" ? "zh-CN" : "en";
-    el.brandSubtitle.textContent = dict.subtitle;
-    el.exportLabel.textContent = dict.exportLabel;
-    el.btnQuickLabel.textContent = state.running ? dict.runningBtn : dict.quickRun;
-    el.btnRunLabel.textContent = state.running
-      ? dict.runningBtn
-      : state.selectedIds.size === state.availableChecks.length
-        ? dict.runAll
-        : dict.runSelected;
-    el.selectorTitle.textContent = dict.selectorTitle;
-    el.btnSelectAll.textContent = dict.selectAll;
-    el.btnClearAll.textContent = dict.clearAll;
-    el.emptyTitle.textContent = dict.emptyTitle;
-    el.emptyDesc.textContent = dict.emptyDesc;
-    el.emptyRun.textContent = dict.runAll;
-    el.emptyQuick.textContent = dict.quickRun;
-    el.scoreLabel.textContent = dict.scoreLabel;
-    el.heroEyebrow.textContent = dict.heroEyebrow;
-    el.findingsTitle.textContent = dict.findingsTitle;
-    el.cardsTitle.textContent = dict.cardsTitle;
-    el.cardsSubtitle.textContent = dict.cardsSubtitle;
-    el.footerText.textContent = dict.footer;
+    $("brand-subtitle").textContent = d.subtitle;
+    $("tab-diagnose-label").textContent = d.tabDiagnose;
+    $("tab-watch-label").textContent = d.tabWatch;
+    $("tab-history-label").textContent = d.tabHistory;
+    $("privacy-label").textContent = d.redact;
+    $("privacy-toggle").classList.toggle("active", state.redact);
+    $("privacy-toggle").setAttribute("aria-pressed", String(state.redact));
+    $("theme-icon-dark").hidden = state.theme === "light";
+    $("theme-icon-light").hidden = state.theme !== "light";
 
-    const langPills = el.langToggle.querySelectorAll(".lang-pill");
-    langPills.forEach((pill) => {
-      pill.classList.toggle("active", pill.dataset.lang === state.lang);
+    document.querySelectorAll("#lang-toggle .lang-pill").forEach((p) => p.classList.toggle("active", p.dataset.lang === state.lang));
+    document.querySelectorAll(".nav-tab").forEach((tab) => {
+      const act = tab.dataset.view === state.view;
+      tab.classList.toggle("active", act);
+      tab.setAttribute("aria-selected", String(act));
     });
+    $("view-diagnose").hidden = state.view !== "diagnose";
+    $("view-watch").hidden = state.view !== "watch";
+    $("view-history").hidden = state.view !== "history";
+
+    $("btn-modules-label").textContent = d.modules;
+    $("btn-quick-label").textContent = d.quick;
+    $("btn-cancel-label").textContent = d.cancel;
+    $("btn-run-label").textContent = state.running ? d.runningBtn : d.runBtn;
+    $("btn-cancel").hidden = !state.running;
+    $("selector-title").textContent = d.selectorTitle;
+    $("btn-select-all").textContent = d.all;
+    $("btn-clear-all").textContent = d.clear;
+    $("empty-title").textContent = d.emptyTitle;
+    $("empty-desc").textContent = d.emptyDesc;
+    $("empty-run").textContent = d.emptyRun;
+    $("empty-quick").textContent = d.emptyQuick;
+    $("topology-title").textContent = d.topologyTitle;
+    $("score-label").textContent = d.scoreLabel;
+    $("hero-eyebrow").textContent = d.verdictEyebrow;
+    $("export-label").textContent = d.exportLabel;
+    $("export-isp").textContent = d.ispTicket;
+    $("btn-copy-isp").textContent = d.copyIsp;
+    $("workloads-title").textContent = d.workloadsTitle;
+    $("findings-title").textContent = d.findingsTitle;
+    $("findings-hint").textContent = d.findingsHint;
+    $("cards-title").textContent = d.cardsTitle;
+    $("cards-subtitle").textContent = d.cardsSubtitle;
+    $("footer-text").textContent = d.footer;
+
+    $("watch-title").textContent = d.watchTitle;
+    $("watch-subtitle").textContent = d.watchSubtitle;
+    $("watch-target-label").textContent = d.watchTarget;
+    $("watch-interval-label").textContent = d.watchInterval;
+    $("btn-watch-toggle").textContent = state.watchRunning ? d.watchStop : d.watchStart;
+    $("btn-watch-toggle").className = state.watchRunning ? "btn btn-danger" : "btn btn-primary";
+    $("watch-live-dot").hidden = !state.watchRunning;
+    $("watch-chart-title").textContent = d.watchChart;
+    $("watch-inc-title").textContent = d.watchIncTitle;
+
+    $("hist-title").textContent = d.histTitle;
+    $("hist-subtitle").textContent = d.histSubtitle;
+    $("btn-hist-refresh").textContent = d.histRefresh;
+    $("hist-table-title").textContent = d.histTableTitle;
+    $("compare-title").textContent = d.compareTitle;
+    $("btn-close-compare").textContent = d.close;
+    $("history-badge").textContent = String(state.historyRuns.length);
   }
 
-  function renderCheckPills() {
-    el.selectorCount.textContent = `${state.selectedIds.size} / ${state.availableChecks.length}`;
-    el.checkPills.innerHTML = state.availableChecks
-      .map((chk) => {
-        const selected = state.selectedIds.has(chk.id);
-        const label = checkLabel(chk.id, chk.name);
-        return `<button type="button" class="check-pill ${selected ? "selected" : ""}" data-check-id="${escapeHtml(chk.id)}" aria-pressed="${selected}">
-          <span class="pill-dot"></span>
-          <span>${escapeHtml(label)}</span>
-        </button>`;
-      })
-      .join("");
-
+  function renderProfilesAndModules() {
+    const d = t();
+    $("profile-pills").innerHTML = state.profiles.map((p) =>
+      `<button type="button" class="profile-pill ${state.activeProfile === p.id ? "active" : ""}" data-profile="${esc(p.id)}">${esc(d.profileNames[p.id] || p.name)}</button>`
+    ).join("");
+    $("selector-count").textContent = `${state.selectedIds.size}/${state.availableChecks.length}`;
+    $("check-pills").innerHTML = state.availableChecks.map((c) => {
+      const sel = state.selectedIds.has(c.id);
+      return `<button type="button" class="check-pill ${sel ? "selected" : ""}" data-check-id="${esc(c.id)}"><span class="pill-dot"></span><span>${esc(checkLabel(c.id, c.name))}</span></button>`;
+    }).join("");
     const canRun = !state.running && state.selectedIds.size > 0;
-    el.btnRun.disabled = !canRun;
-    el.btnQuick.disabled = !canRun;
-    el.emptyRun.disabled = !canRun;
-    el.emptyQuick.disabled = !canRun;
-  }
-
-  function renderExportButtons() {
-    const enabled = Boolean(state.runId && state.report && !state.running);
-    el.exportJson.disabled = !enabled;
-    el.exportMd.disabled = !enabled;
-    el.exportHtml.disabled = !enabled;
+    $("btn-run").disabled = !canRun;
+    $("btn-quick").disabled = !canRun;
+    $("empty-run").disabled = !canRun;
+    $("empty-quick").disabled = !canRun;
+    const canExp = Boolean(state.runId && state.report && !state.running);
+    ["export-json", "export-md", "export-html", "export-isp", "btn-copy-isp"].forEach((id) => { $(id).disabled = !canExp; });
   }
 
   function renderProgress() {
-    if (state.progressPhase === "idle") {
-      el.progressPanel.hidden = true;
-      return;
-    }
-    el.progressPanel.hidden = false;
-    el.progressDot.className = "pulse-dot";
-    if (state.progressPhase === "done") el.progressDot.classList.add("done");
-    if (state.progressPhase === "error") el.progressDot.classList.add("error");
-
-    el.progressText.textContent = state.progressMessage || t().preparing;
+    if (state.progressPhase === "idle") { $("progress-panel").hidden = true; return; }
+    $("progress-panel").hidden = false;
+    $("progress-dot").className = `pulse-dot ${state.progressPhase === "done" ? "done" : state.progressPhase === "error" ? "error" : ""}`;
+    $("progress-text").textContent = state.progressMessage || t().preparing;
     const total = Math.max(state.totalPlanned, state.completedCount, 1);
-    el.progressCount.textContent = `${state.completedCount} / ${total}`;
-    const pct =
-      state.progressPhase === "done"
-        ? 100
-        : Math.min(98, Math.round((state.completedCount / total) * 100));
-    el.progressFill.style.width = `${pct}%`;
-
-    if (state.startedAt > 0) {
-      const elapsed = ((Date.now() - state.startedAt) / 1000).toFixed(1);
-      el.progressElapsed.textContent = `${elapsed}s`;
-    }
+    $("progress-count").textContent = `${state.completedCount} / ${total}`;
+    $("progress-fill").style.width = `${state.progressPhase === "done" ? 100 : Math.min(98, Math.round((state.completedCount / total) * 100))}%`;
+    if (state.startedAt > 0) $("progress-elapsed").textContent = `${((Date.now() - state.startedAt) / 1000).toFixed(1)}s`;
   }
 
-  function renderHero() {
-    if (!state.report) {
-      el.heroCard.hidden = true;
-      return;
-    }
-    const r = state.report;
-    const dict = t();
-    el.heroCard.hidden = false;
-    el.gradeBadge.textContent = r.grade || "—";
-    el.gradeBadge.className = `grade-badge ${gradeClass(r.grade)}`;
-    el.scoreValue.textContent = isNum(r.score) ? String(r.score) : "—";
-    el.heroHeadline.textContent = r.headline || "—";
+  function renderLedgerStrip() {
+    const el = $("ledger-strip");
+    if (!el) return;
+    const d = t();
+    const sp = (state.resultsById.speed_test && state.resultsById.speed_test.metrics) || {};
+    const ip = (state.resultsById.internet_ping && state.resultsById.internet_ping.metrics) || {};
+    const bb = (state.resultsById.bufferbloat && state.resultsById.bufferbloat.metrics) || {};
+    const wf = (state.resultsById.wifi_link && state.resultsById.wifi_link.metrics) || {};
+    const ne = (state.resultsById.net_env && state.resultsById.net_env.metrics) || {};
+    const dn = (state.resultsById.dns_bench && state.resultsById.dns_bench.metrics) || {};
 
-    const meta = [
-      `<span class="meta-chip"><span>${escapeHtml(dict.host)}:</span><strong>${escapeHtml(r.hostname || "—")}</strong></span>`,
-      `<span class="meta-chip"><span>${escapeHtml(dict.os)}:</span><strong>${escapeHtml(r.os_info || "—")}</strong></span>`,
-      `<span class="meta-chip"><span>${escapeHtml(dict.time)}:</span><strong>${escapeHtml(fmtTime(r.timestamp))}</strong></span>`,
-      `<span class="meta-chip"><span>${escapeHtml(dict.checksCount)}:</span><strong>${escapeHtml(String((r.checks || []).length))}</strong></span>`,
+    const cells = [
+      {
+        label: d.ledgerDown,
+        val: isNum(sp.download_mbps) ? fmt(sp.download_mbps, 1) : "—",
+        unit: isNum(sp.download_mbps) ? "Mbps" : "",
+        sub: isNum(sp.download_p90_mbps) ? `p90 ${fmt(sp.download_p90_mbps, 1)}${sp.streams ? ` · ${sp.streams} streams` : ""}` : (sp.edge_colo ? `edge ${sp.edge_colo}` : "—"),
+      },
+      {
+        label: d.ledgerUp,
+        val: isNum(sp.upload_mbps) ? fmt(sp.upload_mbps, 1) : "—",
+        unit: isNum(sp.upload_mbps) ? "Mbps" : "",
+        sub: isNum(sp.upload_p90_mbps) ? `p90 ${fmt(sp.upload_p90_mbps, 1)}${isNum(sp.ttfb_ms) ? ` · TTFB ${fmt(sp.ttfb_ms, 0)} ms` : ""}` : "—",
+      },
+      {
+        label: d.ledgerIdle,
+        val: isNum(ip.avg_ms) ? fmt(ip.avg_ms, 1) : "—",
+        unit: isNum(ip.avg_ms) ? "ms" : "",
+        sub: isNum(ip.jitter_ms) ? `p95 ${fmt(ip.p95_ms, 1)} · jit ${fmt(ip.jitter_ms, 1)}` : (isNum(ip.loss_pct) ? `loss ${fmt(ip.loss_pct, 0)}%` : "—"),
+      },
+      {
+        label: d.ledgerBloat,
+        val: bb.bloat_grade ? String(bb.bloat_grade) : "—",
+        unit: isNum(bb.delta_ms) ? `+${fmt(bb.delta_ms, 0)} ms` : "",
+        sub: (isNum(bb.download_delta_ms) || isNum(bb.upload_delta_ms))
+          ? `DL +${fmt(bb.download_delta_ms, 0)} / UL +${fmt(bb.upload_delta_ms, 0)} ms`
+          : (bb.culprit_segment === "isp_wan_modem" ? d.labels.culpritIsp : (bb.culprit_segment === "local_wifi_or_router" ? d.labels.culpritLocal : "—")),
+      },
+      {
+        label: d.ledgerWifi,
+        val: isNum(wf.signal_pct) ? `${Math.round(wf.signal_pct)}` : (wf.band || "—"),
+        unit: isNum(wf.signal_pct) ? "%" : "",
+        sub: wf.band ? `${wf.band}${wf.channel != null ? ` · ch ${wf.channel}` : ""}${isNum(wf.est_rssi_dbm) ? ` · ${wf.est_rssi_dbm} dBm` : ""}` : (wf.state || "—"),
+      },
+      {
+        label: d.ledgerStack,
+        val: ne.nat_type || (isNum(dn.fastest_ms) ? fmt(dn.fastest_ms, 1) : "—"),
+        unit: (!ne.nat_type && isNum(dn.fastest_ms)) ? "ms DNS" : "",
+        sub: isNum(ne.path_mtu)
+          ? `MTU ${ne.path_mtu}${ne.ipv6_available ? " · IPv6" : " · IPv4 only"}`
+          : (dn.fastest_label ? `${dn.fastest_label} (${fmt(dn.fastest_ms, 1)} ms)` : "—"),
+      },
     ];
-    el.heroMeta.innerHTML = meta.join("");
 
-    const findings = Array.isArray(r.findings) ? r.findings : [];
-    el.findingsCount.textContent = String(findings.length);
-    if (findings.length === 0) {
-      el.findingsList.innerHTML = `<div class="findings-empty">${escapeHtml(dict.noFindings)}</div>`;
+    el.innerHTML = cells.map((c) =>
+      `<div class="ledger-cell"><div class="ledger-label">${esc(c.label)}</div><div class="ledger-value">${esc(c.val)}${c.unit ? `<small>${esc(c.unit)}</small>` : ""}</div><div class="ledger-sub mono">${esc(c.sub)}</div></div>`
+    ).join("");
+  }
+
+  function renderHeroAndInsights() {
+    const r = state.report;
+    if (!r) {
+      $("topology-section").hidden = true;
+      $("hero-card").hidden = true;
+      $("findings-section").hidden = true;
       return;
     }
+    const d = t();
+    renderLedgerStrip();
 
-    el.findingsList.innerHTML = findings
-      .map((f) => {
-        const sevKey = String(f.severity || "info").toLowerCase();
-        const sevClass = ["high", "medium", "low", "info"].includes(sevKey) ? `sev-${sevKey}` : "sev-info";
-        const sevText = dict.severity[sevKey] || sevKey.toUpperCase();
-        return `<article class="finding-item ${sevClass}">
-          <span class="sev-pill">${escapeHtml(sevText)}</span>
-          <div>
-            <div>
-              <span class="finding-title">${escapeHtml(f.title || "")}</span>
-              ${f.category ? `<span class="finding-cat">[${escapeHtml(f.category)}]</span>` : ""}
-            </div>
-            ${f.detail ? `<div class="finding-detail">${escapeHtml(f.detail)}</div>` : ""}
-            ${f.recommendation ? `<div class="finding-rec"><strong>${escapeHtml(dict.recommendation)}:</strong> ${escapeHtml(f.recommendation)}</div>` : ""}
-          </div>
-        </article>`;
-      })
-      .join("");
+    // Topology
+    const topo = Array.isArray(r.topology) ? r.topology : [];
+    if (topo.length) {
+      $("topology-section").hidden = false;
+      $("topology-meta").textContent = r.profile ? `profile: ${r.profile}` : "";
+      $("topology-track").innerHTML = topo.map((n) => {
+        const st = ["ok", "warn", "fail"].includes(n.status) ? `st-${n.status}` : "";
+        return `<div class="topo-node ${st}"><span class="topo-dot"></span><span class="topo-name">${esc(n.label)}</span><span class="topo-sub mono">${esc(maskStr(n.subtitle))}</span><span class="topo-metric mono">${esc(maskStr(n.metric))}</span></div>`;
+      }).join("");
+    } else {
+      $("topology-section").hidden = true;
+    }
+
+    // Hero
+    $("hero-card").hidden = false;
+    $("grade-badge").textContent = r.grade || "—";
+    $("grade-badge").className = `grade-badge ${gradeClass(r.grade)}`;
+    $("score-value").textContent = isNum(r.score) ? String(r.score) : "—";
+    const dc = $("score-delta-chip");
+    if (state.baselineDelta !== null && state.baselineDelta !== undefined) {
+      dc.hidden = false;
+      dc.textContent = `${state.baselineDelta > 0 ? "+" : ""}${state.baselineDelta} ${d.vsBaseline}`;
+      dc.className = `delta-chip mono ${state.baselineDelta > 0 ? "delta-good" : state.baselineDelta < 0 ? "delta-bad" : "delta-flat"}`;
+    } else { dc.hidden = true; }
+    $("hero-headline").textContent = maskStr(r.headline || "—");
+    $("hero-meta").innerHTML = [
+      `<span class="meta-chip"><span>${esc(d.labels.host)}:</span><strong>${esc(maskStr(r.hostname, "host"))}</strong></span>`,
+      `<span class="meta-chip"><span>${esc(d.labels.os)}:</span><strong>${esc(r.os_info || "—")}</strong></span>`,
+      `<span class="meta-chip"><span>${esc(d.labels.time)}:</span><strong>${esc(fmtTime(r.timestamp))}</strong></span>`,
+    ].join("");
+
+    const subs = r.subscores || {};
+    $("subscores-row").innerHTML =
+      renderSubscoreBar(d.subResp, subs.responsiveness) +
+      renderSubscoreBar(d.subStab, subs.stability) +
+      renderSubscoreBar(d.subSpeed, subs.speed);
+
+    const wls = Array.isArray(r.workloads) ? r.workloads : [];
+    $("workloads-grid").innerHTML = wls.map((w) => {
+      const cls = w.status === "good" ? "pill-green" : w.status === "fair" ? "pill-amber" : "pill-red";
+      return `<div class="wl-card"><span class="wl-name">${esc(w.name)}</span><span class="wl-verdict">${esc(w.verdict || "")}</span><span class="tiny-tag ${cls}">${esc(w.grade || "—")}</span></div>`;
+    }).join("");
+
+    // Findings
+    $("findings-section").hidden = false;
+    const findings = Array.isArray(r.findings) ? r.findings : [];
+    $("findings-count").textContent = String(findings.length);
+    $("findings-list").innerHTML = findings.length
+      ? findings.map((f) => {
+          const sk = ["high", "medium", "low", "info"].includes(f.severity) ? f.severity : "info";
+          return `<article class="finding-item sev-${sk}"><span class="sev-pill">${esc(d.severity[sk] || sk.toUpperCase())}</span><div><div><span class="finding-title">${esc(maskStr(f.title))}</span><span class="finding-cat">[${esc(f.category)}]</span></div><div class="finding-detail">${esc(maskStr(f.detail))}</div><div class="finding-rec"><strong>${esc(d.rec)}:</strong> ${esc(maskStr(f.recommendation))}</div></div></article>`;
+        }).join("")
+      : `<div class="findings-empty">${esc(d.noFindings)}</div>`;
   }
 
   function renderCards() {
-    const ids = state.runOrder.length
-      ? state.runOrder
-      : Object.keys(state.resultsById);
-
-    if (ids.length === 0) {
-      el.resultsSection.hidden = true;
-      el.emptyState.hidden = Boolean(state.running || state.report);
+    const ids = state.runOrder.length ? state.runOrder : Object.keys(state.resultsById);
+    if (!ids.length) {
+      $("results-section").hidden = true;
+      $("empty-state").hidden = Boolean(state.running || state.report);
       return;
     }
+    $("empty-state").hidden = true;
+    $("results-section").hidden = false;
+    const d = t();
+    $("cards-grid").innerHTML = ids.map((id) => {
+      const meta = state.availableChecks.find((c) => c.id === id);
+      const res = state.resultsById[id];
+      const running = state.runningCheckId === id && !res;
+      const title = checkLabel(id, (res && res.name) || (meta && meta.name) || id);
+      if (!res) {
+        return `<article class="check-card ${running ? "is-running" : ""}"><div class="card-head"><div><h4 class="card-title">${esc(title)}</h4><span class="card-id">${esc(id)}</span></div><span class="status-badge ${running ? "status-running" : "status-pending"}">${esc(running ? d.status.running : d.status.pending)}</span></div><div class="running-placeholder">${running ? '<span class="spinner"></span>' : ""}<span>${esc(running ? d.labels.measuring : d.labels.waiting)}</span></div></article>`;
+      }
+      const st = ["ok", "warn", "fail", "error", "skipped"].includes(res.status) ? res.status : "ok";
+      const dur = isNum(res.duration_ms) && res.duration_ms > 0 ? `${res.duration_ms} ms` : "";
+      return `<article class="check-card status-${st}"><div class="card-head"><div><h4 class="card-title">${esc(title)}</h4><span class="card-id">${esc(id)}</span></div><div class="card-badges">${dur ? `<span class="duration-tag">${esc(dur)}</span>` : ""}<span class="status-badge status-${st}">${esc(d.status[st] || st)}</span></div></div><div class="card-summary">${esc(maskStr(res.summary || ""))}</div><div class="card-body">${renderCardBody(res)}</div></article>`;
+    }).join("");
+  }
 
-    el.emptyState.hidden = true;
-    el.resultsSection.hidden = false;
+  function renderWatchView() {
+    const snap = state.watchSnap;
+    const st = (snap && snap.stats) || {};
+    const h = (st.health || (state.watchRunning ? "healthy" : "idle")).toUpperCase();
+    $("wk-health").textContent = h;
+    $("wk-health").className = `kpi-val ${st.health || ""}`;
+    $("wk-cur").textContent = isNum(st.current_ms) ? `${st.current_ms} ms` : "—";
+    $("wk-p95").textContent = isNum(st.p95_ms) ? `${st.p95_ms} ms` : "—";
+    $("wk-jit").textContent = isNum(st.jitter_ms) ? `${st.jitter_ms} ms` : "—";
+    $("wk-loss").textContent = isNum(st.loss_pct) ? `${st.loss_pct}%` : "—";
+    $("wk-up").textContent = isNum(st.uptime_pct) ? `${st.uptime_pct}%` : "—";
 
-    const dict = t();
-    el.cardsGrid.innerHTML = ids
-      .map((id) => {
-        const meta = state.availableChecks.find((c) => c.id === id);
-        const result = state.resultsById[id];
-        const isRunning = state.runningCheckId === id && !result;
-        const title = checkLabel(id, (result && result.name) || (meta && meta.name) || id);
+    const samples = (snap && Array.isArray(snap.samples)) ? snap.samples.slice(-120) : [];
+    const box = $("watch-chart-box");
+    if (samples.length < 2) {
+      box.innerHTML = `<div class="note-line" style="padding:56px 0;text-align:center">${state.watchRunning ? "Collecting samples..." : "Start the monitor to stream live latency."}</div>`;
+    } else {
+      const w = 900, ht = 190, px = 36, py = 14, iw = w - px - 12, ih = ht - py - 24;
+      const vals = samples.flatMap((s) => [s.inet_ms, s.gw_ms]).filter(isNum);
+      const maxV = Math.max(...vals, 30);
+      const x = (i) => px + (i / Math.max(1, samples.length - 1)) * iw;
+      const y = (v) => py + ih - (v / maxV) * ih;
+      const buildLine = (key) => {
+        let segs = [], cur = [];
+        samples.forEach((s, i) => {
+          if (isNum(s[key])) cur.push(`${x(i).toFixed(1)},${y(s[key]).toFixed(1)}`);
+          else if (cur.length) { segs.push(`M ${cur.join(" L ")}`); cur = []; }
+        });
+        if (cur.length) segs.push(`M ${cur.join(" L ")}`);
+        return segs.join(" ");
+      };
+      const drops = samples.map((s, i) => s.inet_lost ? `<line x1="${x(i).toFixed(1)}" y1="${py}" x2="${x(i).toFixed(1)}" y2="${py + ih}" stroke="var(--coral)" stroke-width="2" opacity="0.65"/>` : "").join("");
+      box.innerHTML = `<svg viewBox="0 0 ${w} ${ht}" style="width:100%;height:190px;display:block">
+        <line x1="${px}" y1="${py + ih}" x2="${w - 12}" y2="${py + ih}" stroke="var(--border-strong)"/>
+        <text x="${px - 6}" y="${py + 8}" font-size="10" fill="var(--text-muted)" text-anchor="end">${Math.round(maxV)}ms</text>
+        <text x="${px - 6}" y="${py + ih}" font-size="10" fill="var(--text-muted)" text-anchor="end">0</text>
+        ${drops}
+        <path d="${buildLine("gw_ms")}" fill="none" stroke="var(--teal)" stroke-width="2" stroke-linejoin="round"/>
+        <path d="${buildLine("inet_ms")}" fill="none" stroke="var(--cyan)" stroke-width="2.2" stroke-linejoin="round"/>
+      </svg>`;
+    }
 
-        if (!result) {
-          const badgeClass = isRunning ? "status-running" : "status-pending";
-          const badgeText = isRunning ? dict.status.running : dict.status.pending;
-          return `<article class="check-card ${isRunning ? "is-running" : ""}" data-card-id="${escapeHtml(id)}">
-            <div class="card-head">
-              <div class="card-title-wrap">
-                <h4 class="card-title">${escapeHtml(title)}</h4>
-                <span class="card-id">${escapeHtml(id)}</span>
-              </div>
-              <div class="card-badges">
-                <span class="status-badge ${badgeClass}">${escapeHtml(badgeText)}</span>
-              </div>
-            </div>
-            <div class="card-body">
-              <div class="running-placeholder">
-                ${isRunning ? '<span class="spinner" aria-hidden="true"></span>' : ""}
-                <span>${escapeHtml(isRunning ? dict.inProgress : dict.waiting)}</span>
-              </div>
-            </div>
-          </article>`;
-        }
+    const incs = (snap && Array.isArray(snap.incidents)) ? snap.incidents : [];
+    $("watch-inc-count").textContent = String(incs.length);
+    $("watch-incidents").innerHTML = incs.length
+      ? `<div class="data-table-wrap"><table class="data-table"><thead><tr><th>Type</th><th>Likely Cause</th><th>Start</th><th>End</th><th style="text-align:right">Samples</th><th style="text-align:right">Peak</th></tr></thead><tbody>${incs.map((ic) => `<tr><td><span class="tiny-tag ${ic.type === "outage" ? "pill-red" : "pill-amber"}">${esc(ic.type)}</span></td><td>${esc(ic.cause)}</td><td class="mono">${esc(fmtTime(ic.start_ts))}</td><td class="mono">${esc(ic.end_ts ? fmtTime(ic.end_ts) : "active")}</td><td class="num">${ic.samples}</td><td class="num">${isNum(ic.peak_ms) ? `${ic.peak_ms} ms` : "—"}</td></tr>`).join("")}</tbody></table></div>`
+      : `<div class="note-line">${esc(t().watchNoInc)}</div>`;
+  }
 
-        const st = String(result.status || "ok").toLowerCase();
-        const stClass = ["ok", "warn", "fail", "error", "skipped"].includes(st)
-          ? `status-${st}`
-          : "status-ok";
-        const stLabel = dict.status[st] || st.toUpperCase();
-        const dur = isNum(result.duration_ms) && result.duration_ms > 0 ? `${result.duration_ms} ms` : "";
+  function renderHistoryView() {
+    const d = t();
+    const runs = state.historyRuns;
+    $("hist-count-lbl").textContent = String(runs.length);
+    const trendBox = $("history-trend-box");
+    if (runs.length < 2) {
+      trendBox.innerHTML = `<div class="note-line" style="padding:52px 0;text-align:center">${esc(d.histEmpty)}</div>`;
+    } else {
+      const chrono = runs.slice().reverse();
+      const w = 900, ht = 150, px = 34, py = 14, iw = w - px - 14, ih = ht - py - 24;
+      const x = (i) => px + (i / (chrono.length - 1)) * iw;
+      const y = (s) => py + ih - (Math.max(0, Math.min(100, s)) / 100) * ih;
+      const path = `M ${chrono.map((r, i) => `${x(i).toFixed(1)},${y(r.score).toFixed(1)}`).join(" L ")}`;
+      const dots = chrono.map((r, i) => `<circle class="pt-hit" cx="${x(i).toFixed(1)}" cy="${y(r.score).toFixed(1)}" r="4.5" fill="${r.pinned ? "var(--emerald)" : "var(--cyan)"}" data-tip="${esc(`${fmtTime(r.timestamp)} · ${r.grade} (${r.score}/100)`)}"/>`).join("");
+      trendBox.innerHTML = `<svg viewBox="0 0 ${w} ${ht}" style="width:100%;height:150px;display:block">
+        <line x1="${px}" y1="${y(100)}" x2="${w - 14}" y2="${y(100)}" stroke="var(--border)" stroke-dasharray="3 3"/>
+        <line x1="${px}" y1="${y(50)}" x2="${w - 14}" y2="${y(50)}" stroke="var(--border)" stroke-dasharray="3 3"/>
+        <text x="${px - 5}" y="${y(100) + 3}" font-size="9.5" fill="var(--text-muted)" text-anchor="end">100</text>
+        <text x="${px - 5}" y="${y(50) + 3}" font-size="9.5" fill="var(--text-muted)" text-anchor="end">50</text>
+        <path d="${path}" fill="none" stroke="var(--cyan)" stroke-width="2.2" stroke-linejoin="round"/>
+        ${dots}
+      </svg>`;
+    }
 
-        return `<article class="check-card ${stClass}" data-card-id="${escapeHtml(id)}">
-          <div class="card-head">
-            <div class="card-title-wrap">
-              <h4 class="card-title">${escapeHtml(title)}</h4>
-              <span class="card-id">${escapeHtml(id)}</span>
-            </div>
-            <div class="card-badges">
-              ${dur ? `<span class="duration-tag">${escapeHtml(dur)}</span>` : ""}
-              <span class="status-badge ${stClass}">${escapeHtml(stLabel)}</span>
-            </div>
-          </div>
-          ${result.summary ? `<div class="card-summary">${escapeHtml(result.summary)}</div>` : ""}
-          <div class="card-body">${renderCheckBody(result)}</div>
-        </article>`;
-      })
-      .join("");
+    const cp = $("compare-panel");
+    if (state.compareData) {
+      cp.hidden = false;
+      const c = state.compareData;
+      const tiles = (c.metrics || []).map((m) => {
+        const cls = m.improved === true ? "delta-good" : m.improved === false ? "delta-bad" : "delta-flat";
+        const deltaStr = isNum(m.delta) ? `${m.delta > 0 ? "+" : ""}${m.delta} ${m.unit}` : "—";
+        return `<div class="compare-tile"><div class="micro-label">${esc(m.label)}</div><div class="compare-vals"><span>${esc(m.before ?? "—")} → <strong>${esc(m.after ?? "—")}</strong></span><span class="delta-chip ${cls}">${esc(deltaStr)}</span></div></div>`;
+      }).join("");
+      $("compare-body").innerHTML = `<div class="pill-row" style="margin-bottom:10px">${kvPill("Baseline", `${c.grade_before} (${c.score_before})`)}${kvPill("Current", `${c.grade_after} (${c.score_after})`, c.score_delta >= 0 ? "pill-green" : "pill-red")}</div><div class="compare-grid">${tiles}</div>`;
+    } else { cp.hidden = true; }
+
+    const wrap = $("history-table-wrap");
+    if (!runs.length) {
+      wrap.innerHTML = `<div class="note-line" style="padding:14px">${esc(d.histEmpty)}</div>`;
+      return;
+    }
+    wrap.innerHTML = `<table class="data-table"><thead><tr><th>Time</th><th>Profile</th><th>Grade</th><th style="text-align:right">Down</th><th style="text-align:right">Up</th><th style="text-align:right">Ping</th><th>Bloat</th><th>Actions</th></tr></thead><tbody>${runs.map((r) => `<tr class="${r.run_id === state.runId ? "is-current" : ""}">
+      <td class="mono">${esc(fmtTime(r.timestamp))}</td>
+      <td>${esc(r.profile || "full")}</td>
+      <td><span class="tiny-tag ${r.score >= 80 ? "pill-green" : r.score >= 65 ? "pill-amber" : "pill-red"}">${esc(r.grade)} · ${r.score}</span>${r.pinned ? ` <span class="tiny-tag pill-accent">${esc(d.pinned)}</span>` : ""}</td>
+      <td class="num">${esc(isNum(r.download_mbps) ? `${fmt(r.download_mbps, 1)}` : "—")}</td>
+      <td class="num">${esc(isNum(r.upload_mbps) ? `${fmt(r.upload_mbps, 1)}` : "—")}</td>
+      <td class="num">${esc(isNum(r.internet_ping_ms) ? `${fmt(r.internet_ping_ms, 1)} ms` : "—")}</td>
+      <td>${esc(r.bloat_grade || "—")}</td>
+      <td><div class="action-btns">
+        <button class="mini-btn" data-h-act="view" data-rid="${esc(r.run_id)}">${esc(d.view)}</button>
+        <button class="mini-btn ${r.pinned ? "pinned" : ""}" data-h-act="pin" data-rid="${esc(r.run_id)}">${esc(r.pinned ? d.pinned : d.pin)}</button>
+        <button class="mini-btn" data-h-act="compare" data-rid="${esc(r.run_id)}" ${state.pinnedId && state.pinnedId !== r.run_id ? "" : "disabled"}>${esc(d.compare)}</button>
+        <button class="mini-btn danger" data-h-act="del" data-rid="${esc(r.run_id)}">${esc(d.del)}</button>
+      </div></td>
+    </tr>`).join("")}</tbody></table>`;
   }
 
   function renderAll() {
-    renderStaticText();
-    renderCheckPills();
-    renderExportButtons();
+    renderStatic();
+    renderProfilesAndModules();
     renderProgress();
-    renderHero();
+    renderHeroAndInsights();
     renderCards();
+    if (state.view === "watch") renderWatchView();
+    if (state.view === "history") renderHistoryView();
   }
 
-  /* -------- Live Diagnostics Flow -------- */
-
+  /* ==================== API FLOWS ==================== */
   function stopStream() {
-    if (state.eventSource) {
-      state.eventSource.close();
-      state.eventSource = null;
-    }
-    if (state.elapsedTimer) {
-      clearInterval(state.elapsedTimer);
-      state.elapsedTimer = null;
-    }
+    if (state.eventSource) { state.eventSource.close(); state.eventSource = null; }
+    if (state.elapsedTimer) { clearInterval(state.elapsedTimer); state.elapsedTimer = null; }
   }
 
-  async function startRun(quick) {
+  async function startRun(quickOverride) {
     if (state.running) return;
-    const selected = state.availableChecks
-      .map((c) => c.id)
-      .filter((id) => state.selectedIds.has(id));
-
-    if (selected.length === 0) {
-      showError(t().noChecksSelected);
-      return;
-    }
+    const selected = state.availableChecks.map((c) => c.id).filter((id) => state.selectedIds.has(id));
+    if (!selected.length) { showError(t().noChecks); return; }
 
     stopStream();
     showError("");
-
     state.running = true;
     state.runId = null;
     state.report = null;
+    state.baselineDelta = null;
     state.resultsById = {};
     state.runOrder = selected.slice();
     state.runningCheckId = null;
@@ -1226,135 +1279,106 @@
     renderAll();
 
     state.elapsedTimer = setInterval(() => {
-      if (state.running && state.startedAt > 0) {
-        el.progressElapsed.textContent = `${((Date.now() - state.startedAt) / 1000).toFixed(1)}s`;
-      }
+      if (state.running && state.startedAt > 0) $("progress-elapsed").textContent = `${((Date.now() - state.startedAt) / 1000).toFixed(1)}s`;
     }, 100);
 
-    const isAll = selected.length === state.availableChecks.length;
     try {
       const resp = await fetch("/api/run", {
         method: "POST",
         headers: { "Content-Type": "application/json" },
         body: JSON.stringify({
-          checks: isAll ? null : selected,
-          quick: Boolean(quick),
+          profile: state.activeProfile,
+          checks: selected.length === state.availableChecks.length ? null : selected,
+          quick: Boolean(quickOverride),
+          save: true,
         }),
       });
-      if (!resp.ok) {
-        const errText = await resp.text().catch(() => "");
-        throw new Error(`${t().apiError} (${resp.status})${errText ? `: ${errText}` : ""}`);
-      }
+      if (!resp.ok) throw new Error(`HTTP ${resp.status}`);
       const data = await resp.json();
-      if (!data.run_id) {
-        throw new Error(`${t().apiError}: missing run_id`);
-      }
       state.runId = data.run_id;
-      openEventStream(data.run_id);
+      openStream(data.run_id);
     } catch (err) {
       stopStream();
       state.running = false;
       state.progressPhase = "error";
       state.progressMessage = t().runFailed;
-      showError(err && err.message ? err.message : t().runFailed);
+      showError(err.message || t().runFailed);
       renderAll();
     }
   }
 
-  function openEventStream(runId) {
+  async function cancelRun() {
+    if (!state.running || !state.runId) return;
+    try {
+      await fetch("/api/cancel", { method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify({ run_id: state.runId }) });
+    } catch { /* ignore */ }
+  }
+
+  function openStream(runId) {
     const es = new EventSource(`/api/stream?run_id=${encodeURIComponent(runId)}`);
     state.eventSource = es;
-
     es.addEventListener("check_start", (ev) => {
       try {
-        const data = JSON.parse(ev.data);
-        const cid = data.id;
-        if (cid && !state.runOrder.includes(cid)) {
-          state.runOrder.push(cid);
-        }
-        state.runningCheckId = cid || null;
-        if (isNum(data.total) && data.total > 0) {
-          state.totalPlanned = data.total;
-        }
-        state.progressPhase = "running";
-        state.progressMessage = `${t().runningCheck}: ${checkLabel(cid, data.name)}`;
-        renderProgress();
-        renderCards();
-      } catch {
-        // Ignore malformed event payload.
-      }
+        const d = JSON.parse(ev.data);
+        state.runningCheckId = d.id;
+        state.totalPlanned = d.total || state.totalPlanned;
+        state.progressMessage = `${t().runningCheck}: ${checkLabel(d.id, d.name)}`;
+        renderProgress(); renderCards();
+      } catch { /* ignore */ }
     });
-
     es.addEventListener("check_done", (ev) => {
       try {
-        const data = JSON.parse(ev.data);
-        if (data && data.id) {
-          if (!state.runOrder.includes(data.id)) {
-            state.runOrder.push(data.id);
-          }
-          state.resultsById[data.id] = data;
-          if (state.runningCheckId === data.id) {
-            state.runningCheckId = null;
-          }
+        const d = JSON.parse(ev.data);
+        if (d.id) {
+          if (!state.runOrder.includes(d.id)) state.runOrder.push(d.id);
+          state.resultsById[d.id] = d;
+          if (state.runningCheckId === d.id) state.runningCheckId = null;
           state.completedCount = Object.keys(state.resultsById).length;
         }
-        renderProgress();
-        renderCards();
-      } catch {
-        // Ignore malformed event payload.
-      }
+        renderProgress(); renderCards();
+      } catch { /* ignore */ }
     });
-
-    es.addEventListener("report_done", (ev) => {
+    es.addEventListener("report_done", async (ev) => {
       try {
-        const report = JSON.parse(ev.data);
-        state.report = report;
-        if (Array.isArray(report.checks)) {
-          report.checks.forEach((chk) => {
-            if (chk && chk.id) {
-              if (!state.runOrder.includes(chk.id)) {
-                state.runOrder.push(chk.id);
-              }
-              state.resultsById[chk.id] = chk;
-            }
-          });
-          state.completedCount = Object.keys(state.resultsById).length;
-          state.totalPlanned = Math.max(state.totalPlanned, state.completedCount);
-        }
-      } catch {
-        // Keep partial results if report payload fails to parse.
+        const r = JSON.parse(ev.data);
+        applyReport(r);
       } finally {
         stopStream();
         state.running = false;
         state.runningCheckId = null;
         state.progressPhase = "done";
         state.progressMessage = t().completed;
+        await loadHistory();
+        if (state.pinnedId && state.pinnedId !== state.runId) {
+          try {
+            const cr = await fetch(`/api/diff?current=${encodeURIComponent(state.runId)}&baseline=${encodeURIComponent(state.pinnedId)}`);
+            if (cr.ok) state.baselineDelta = (await cr.json()).score_delta;
+          } catch { /* ignore */ }
+        }
         renderAll();
       }
     });
-
+    es.addEventListener("run_cancelled", () => {
+      stopStream();
+      state.running = false;
+      state.runningCheckId = null;
+      state.progressPhase = "error";
+      state.progressMessage = t().cancelled;
+      renderAll();
+    });
     es.addEventListener("run_error", (ev) => {
-      let msg = t().runFailed;
-      try {
-        const data = JSON.parse(ev.data);
-        if (data && data.error) msg = `${t().runFailed}: ${data.error}`;
-      } catch {
-        // Default error message.
-      }
       stopStream();
       state.running = false;
       state.runningCheckId = null;
       state.progressPhase = "error";
       state.progressMessage = t().runFailed;
-      showError(msg);
+      try { showError(JSON.parse(ev.data).error || t().runFailed); } catch { showError(t().runFailed); }
       renderAll();
     });
-
     es.onerror = () => {
       if (!state.running) return;
       stopStream();
       state.running = false;
-      state.runningCheckId = null;
       state.progressPhase = "error";
       state.progressMessage = t().sseDisconnected;
       showError(t().sseDisconnected);
@@ -1362,79 +1386,280 @@
     };
   }
 
-  function exportReport(format) {
-    if (!state.runId || !state.report) return;
-    const url = `/api/report?run_id=${encodeURIComponent(state.runId)}&format=${encodeURIComponent(format)}`;
-    const link = document.createElement("a");
-    link.href = url;
-    link.download = `netpulse-report.${format}`;
-    document.body.appendChild(link);
-    link.click();
-    link.remove();
+  function applyReport(r) {
+    state.report = r;
+    state.resultsById = {};
+    state.runOrder = [];
+    (r.checks || []).forEach((c) => {
+      if (c && c.id) { state.runOrder.push(c.id); state.resultsById[c.id] = c; }
+    });
+    state.completedCount = state.runOrder.length;
+    state.totalPlanned = Math.max(state.totalPlanned, state.completedCount);
+    const wifi = state.resultsById.wifi_link;
+    if (wifi && wifi.metrics && wifi.metrics.band) state.spectrumBand = wifi.metrics.band;
   }
 
-  async function loadChecksMeta() {
+  function exportFile(format) {
+    if (!state.runId || !state.report) return;
+    const url = `/api/report?run_id=${encodeURIComponent(state.runId)}&format=${encodeURIComponent(format)}&redact=${state.redact ? "1" : "0"}`;
+    const a = document.createElement("a");
+    a.href = url;
+    a.download = format === "isp" ? "netpulse-isp-ticket.txt" : `netpulse-report.${format}`;
+    document.body.appendChild(a); a.click(); a.remove();
+  }
+
+  async function copyIspTicket() {
+    if (!state.runId || !state.report) return;
     try {
-      const resp = await fetch("/api/checks");
+      const resp = await fetch(`/api/report?run_id=${encodeURIComponent(state.runId)}&format=isp&redact=${state.redact ? "1" : "0"}`);
+      const text = await resp.text();
+      if (navigator.clipboard) await navigator.clipboard.writeText(text);
+      showToast(t().copiedIsp);
+    } catch { showError("Failed to copy ISP ticket."); }
+  }
+
+  async function loadHistory() {
+    try {
+      const resp = await fetch("/api/runs?limit=50");
       if (!resp.ok) return;
-      const list = await resp.json();
-      if (Array.isArray(list) && list.length > 0) {
-        state.availableChecks = list;
-        state.selectedIds = new Set(
-          list.filter((c) => c.default_enabled !== false).map((c) => c.id)
-        );
+      const data = await resp.json();
+      state.historyRuns = Array.isArray(data.runs) ? data.runs : [];
+      state.pinnedId = data.pinned_id || null;
+      $("history-badge").textContent = String(state.historyRuns.length);
+      if (state.view === "history") renderHistoryView();
+    } catch { /* ignore */ }
+  }
+
+  async function openHistoryRun(runId) {
+    try {
+      const resp = await fetch(`/api/runs/${encodeURIComponent(runId)}`);
+      if (!resp.ok) return;
+      const data = await resp.json();
+      state.runId = data.run_id;
+      applyReport(data.report);
+      state.baselineDelta = null;
+      state.view = "diagnose";
+      state.progressPhase = "idle";
+      renderAll();
+    } catch { /* ignore */ }
+  }
+
+  function connectWatchStream() {
+    if (state.watchSource) return;
+    const es = new EventSource("/api/watch/stream");
+    state.watchSource = es;
+    es.addEventListener("snapshot", (ev) => {
+      try {
+        state.watchSnap = JSON.parse(ev.data);
+        state.watchRunning = Boolean(state.watchSnap.running);
+        renderStatic();
+        if (state.view === "watch") renderWatchView();
+      } catch { /* ignore */ }
+    });
+    es.addEventListener("sample", (ev) => {
+      try {
+        const d = JSON.parse(ev.data);
+        if (!state.watchSnap) state.watchSnap = { samples: [], incidents: [], stats: {} };
+        state.watchSnap.samples.push(d.sample);
+        if (state.watchSnap.samples.length > 300) state.watchSnap.samples.shift();
+        state.watchSnap.stats = d.stats;
+        state.watchSnap.incidents = d.incidents;
+        state.watchRunning = true;
+        if (state.view === "watch") renderWatchView();
+      } catch { /* ignore */ }
+    });
+  }
+
+  async function toggleWatch() {
+    if (state.watchRunning) {
+      await fetch("/api/watch/stop", { method: "POST" });
+      state.watchRunning = false;
+      if (state.watchSource) { state.watchSource.close(); state.watchSource = null; }
+      renderAll();
+    } else {
+      const target = $("watch-target").value.trim() || "1.1.1.1";
+      const interval = Number($("watch-interval").value) || 1;
+      const resp = await fetch("/api/watch/start", {
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({ target, interval }),
+      });
+      if (resp.ok) {
+        state.watchSnap = await resp.json();
+        state.watchRunning = true;
+        connectWatchStream();
         renderAll();
       }
-    } catch {
-      // Keep fallback metadata so the UI stays usable.
     }
   }
 
-  /* -------- Event Listeners -------- */
+  /* ==================== BOOTSTRAP & EVENTS ==================== */
+  async function bootstrap() {
+    try {
+      const [cRes, pRes, wRes] = await Promise.all([
+        fetch("/api/checks"),
+        fetch("/api/profiles"),
+        fetch("/api/watch/status"),
+      ]);
+      if (cRes.ok) {
+        const list = await cRes.json();
+        if (Array.isArray(list) && list.length) {
+          state.availableChecks = list;
+          state.selectedIds = new Set(list.filter((c) => c.default_enabled !== false).map((c) => c.id));
+        }
+      }
+      if (pRes.ok) {
+        const plist = await pRes.json();
+        if (Array.isArray(plist) && plist.length) state.profiles = plist;
+      }
+      if (wRes.ok) {
+        state.watchSnap = await wRes.json();
+        state.watchRunning = Boolean(state.watchSnap.running);
+        if (state.watchRunning) connectWatchStream();
+      }
+    } catch { /* fallback defaults stay usable */ }
+    await loadHistory();
+    // Auto-load the latest saved run so returning users see immediate telemetry.
+    if (!state.report && state.historyRuns.length > 0) {
+      try {
+        const rResp = await fetch(`/api/runs/${encodeURIComponent(state.historyRuns[0].run_id)}`);
+        if (rResp.ok) {
+          const data = await rResp.json();
+          state.runId = data.run_id;
+          applyReport(data.report);
+          if (state.pinnedId && state.pinnedId !== state.runId) {
+            try {
+              const cr = await fetch(`/api/diff?current=${encodeURIComponent(state.runId)}&baseline=${encodeURIComponent(state.pinnedId)}`);
+              if (cr.ok) state.baselineDelta = (await cr.json()).score_delta;
+            } catch { /* ignore */ }
+          }
+        }
+      } catch { /* ignore */ }
+    }
+    renderAll();
+  }
 
-  el.langToggle.addEventListener("click", () => {
-    state.lang = state.lang === "zh" ? "en" : "zh";
-    saveLang(state.lang);
-    if (state.progressPhase === "done") state.progressMessage = t().completed;
+  document.querySelectorAll(".nav-tab").forEach((tab) => {
+    tab.addEventListener("click", () => {
+      state.view = tab.dataset.view;
+      if (state.view === "history") loadHistory();
+      renderAll();
+    });
+  });
+
+  $("lang-toggle").addEventListener("click", (ev) => {
+    const pill = ev.target.closest("[data-lang]");
+    if (pill) {
+      state.lang = pill.dataset.lang;
+    } else {
+      const order = ["en", "tr", "zh"];
+      state.lang = order[(order.indexOf(state.lang) + 1) % order.length];
+    }
+    savePref("netpulse_lang", state.lang);
     renderAll();
   });
 
-  el.checkPills.addEventListener("click", (ev) => {
+  $("theme-toggle").addEventListener("click", () => {
+    state.theme = state.theme === "dark" ? "light" : "dark";
+    savePref("netpulse_theme", state.theme);
+    renderAll();
+  });
+
+  $("privacy-toggle").addEventListener("click", () => {
+    state.redact = !state.redact;
+    savePref("netpulse_redact", state.redact ? "1" : "0");
+    showToast(state.redact ? t().redactedToast : t().unredactedToast);
+    renderAll();
+  });
+
+  $("btn-modules-toggle").addEventListener("click", () => {
+    state.modulesOpen = !state.modulesOpen;
+    $("selector-bar").hidden = !state.modulesOpen;
+    $("btn-modules-toggle").setAttribute("aria-expanded", String(state.modulesOpen));
+  });
+
+  $("profile-pills").addEventListener("click", (ev) => {
+    const btn = ev.target.closest("[data-profile]");
+    if (!btn) return;
+    const prof = state.profiles.find((p) => p.id === btn.dataset.profile);
+    if (!prof) return;
+    state.activeProfile = prof.id;
+    state.selectedIds = prof.checks
+      ? new Set(prof.checks)
+      : new Set(state.availableChecks.map((c) => c.id));
+    renderProfilesAndModules();
+  });
+
+  $("check-pills").addEventListener("click", (ev) => {
     const btn = ev.target.closest("[data-check-id]");
     if (!btn) return;
-    const cid = btn.dataset.checkId;
-    if (state.selectedIds.has(cid)) {
-      state.selectedIds.delete(cid);
-    } else {
-      state.selectedIds.add(cid);
-    }
-    showError("");
-    renderStaticText();
-    renderCheckPills();
+    const id = btn.dataset.checkId;
+    if (state.selectedIds.has(id)) state.selectedIds.delete(id);
+    else state.selectedIds.add(id);
+    renderProfilesAndModules();
   });
 
-  el.btnSelectAll.addEventListener("click", () => {
+  $("btn-select-all").addEventListener("click", () => {
     state.selectedIds = new Set(state.availableChecks.map((c) => c.id));
-    showError("");
-    renderStaticText();
-    renderCheckPills();
+    renderProfilesAndModules();
   });
-
-  el.btnClearAll.addEventListener("click", () => {
+  $("btn-clear-all").addEventListener("click", () => {
     state.selectedIds.clear();
-    renderStaticText();
-    renderCheckPills();
+    renderProfilesAndModules();
   });
 
-  el.btnRun.addEventListener("click", () => startRun(false));
-  el.btnQuick.addEventListener("click", () => startRun(true));
-  el.emptyRun.addEventListener("click", () => startRun(false));
-  el.emptyQuick.addEventListener("click", () => startRun(true));
+  $("btn-run").addEventListener("click", () => {
+    const prof = state.profiles.find((p) => p.id === state.activeProfile);
+    startRun(Boolean(prof && prof.quick));
+  });
+  $("btn-quick").addEventListener("click", () => startRun(true));
+  $("btn-cancel").addEventListener("click", cancelRun);
+  $("empty-run").addEventListener("click", () => startRun(false));
+  $("empty-quick").addEventListener("click", () => startRun(true));
 
-  [el.exportJson, el.exportMd, el.exportHtml].forEach((btn) => {
-    btn.addEventListener("click", () => exportReport(btn.dataset.format));
+  ["export-json", "export-md", "export-html", "export-isp"].forEach((id) => {
+    $(id).addEventListener("click", (ev) => exportFile(ev.currentTarget.dataset.format));
+  });
+  $("btn-copy-isp").addEventListener("click", copyIspTicket);
+
+  $("cards-grid").addEventListener("click", (ev) => {
+    const tab = ev.target.closest("[data-band]");
+    if (!tab) return;
+    state.spectrumBand = tab.dataset.band;
+    renderCards();
+  });
+
+  $("btn-watch-toggle").addEventListener("click", toggleWatch);
+  $("btn-hist-refresh").addEventListener("click", loadHistory);
+  $("btn-close-compare").addEventListener("click", () => { state.compareData = null; renderHistoryView(); });
+
+  $("history-table-wrap").addEventListener("click", async (ev) => {
+    const btn = ev.target.closest("[data-h-act]");
+    if (!btn) return;
+    const act = btn.dataset.hAct, rid = btn.dataset.rid;
+    if (act === "view") await openHistoryRun(rid);
+    else if (act === "pin") {
+      await fetch(`/api/runs/${encodeURIComponent(rid)}/pin`, { method: "POST" });
+      await loadHistory();
+    } else if (act === "compare" && state.pinnedId) {
+      const resp = await fetch(`/api/diff?current=${encodeURIComponent(rid)}&baseline=${encodeURIComponent(state.pinnedId)}`);
+      if (resp.ok) { state.compareData = await resp.json(); renderHistoryView(); }
+    } else if (act === "del") {
+      await fetch(`/api/runs/${encodeURIComponent(rid)}`, { method: "DELETE" });
+      await loadHistory();
+    }
+  });
+
+  // Floating tooltip for interactive SVG elements
+  document.addEventListener("mousemove", (ev) => {
+    const tgt = ev.target.closest && ev.target.closest("[data-tip]");
+    if (!tgt) { tooltipEl.hidden = true; return; }
+    tooltipEl.textContent = tgt.getAttribute("data-tip") || "";
+    tooltipEl.hidden = false;
+    tooltipEl.style.left = `${Math.min(window.innerWidth - 180, ev.clientX + 12)}px`;
+    tooltipEl.style.top = `${Math.max(8, ev.clientY - 28)}px`;
   });
 
   renderAll();
-  loadChecksMeta();
+  bootstrap();
 })();

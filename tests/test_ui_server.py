@@ -123,10 +123,16 @@ class TestUiServer(unittest.TestCase):
         self.assertIn("javascript", headers.get("content-type", ""))
         self.assertIn(b"I18N", body)
         self.assertIn(b"en: {", body)
+        self.assertIn(b"tr: {", body)
         self.assertIn(b"zh: {", body)
 
         status, _headers, _body = self._request("GET", "/static/does-not-exist.js")
         self.assertEqual(status, 404)
+
+        status, headers, body = self._request("GET", "/favicon.ico")
+        self.assertEqual(status, 200)
+        self.assertIn("image/svg+xml", headers.get("content-type", ""))
+        self.assertIn(b"<svg", body)
 
     def test_static_path_traversal_rejected(self) -> None:
         for bad_path in (
@@ -147,11 +153,18 @@ class TestUiServer(unittest.TestCase):
         status, _headers, body = self._request("GET", "/api/checks")
         self.assertEqual(status, 200)
         checks = json.loads(body.decode("utf-8"))
-        self.assertEqual(len(checks), 9)
+        self.assertEqual(len(checks), 10)
         ids = {c["id"] for c in checks}
         self.assertIn("wifi_link", ids)
+        self.assertIn("net_env", ids)
         self.assertIn("bufferbloat", ids)
         self.assertIn("bandwidth", ids)
+
+        status, _headers, body = self._request("GET", "/api/runs")
+        self.assertEqual(status, 200)
+        runs_payload = json.loads(body.decode("utf-8"))
+        self.assertIn("runs", runs_payload)
+        self.assertIsInstance(runs_payload["runs"], list)
 
     def test_unknown_run_id_returns_404(self) -> None:
         status, _headers, _body = self._request("GET", "/api/stream?run_id=does-not-exist")

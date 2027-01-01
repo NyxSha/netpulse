@@ -2,22 +2,20 @@
 
 from __future__ import annotations
 
-import locale
 import re
 import subprocess
 import time
 from collections import Counter
 from typing import Any
 
+from netpulse.checks._system import IS_WINDOWS, run_command
 from netpulse.models import CheckResult
-
-_ENCODINGS = tuple(dict.fromkeys(("utf-8", locale.getpreferredencoding(False) or "utf-8", "gb18030", "cp437")))
-_CREATE_NO_WINDOW = getattr(subprocess, "CREATE_NO_WINDOW", 0)
 
 _SSID_HEADER_RE = re.compile(r"^\s*SSID\s+\d+\s*:\s*(.*)$", re.IGNORECASE)
 _BSSID_HEADER_RE = re.compile(r"^\s*BSSID\s+\d+\s*:\s*(.+)$", re.IGNORECASE)
 
 _BSSID_FIELD_MAP: dict[str, str] = {
+    # English
     "signal": "signal_pct",
     "radio type": "radio_type",
     "band": "band",
@@ -29,25 +27,24 @@ _BSSID_FIELD_MAP: dict[str, str] = {
     "频段": "band",
     "频道": "channel",
     "信道": "channel",
+    # Turkish
+    "sinyal": "signal_pct",
+    "radyo türü": "radio_type",
+    "bant": "band",
+    "kanal": "channel",
 }
 
 _CANDIDATES_24GHZ = (1, 6, 11)
-_CANDIDATES_5GHZ = (36, 40, 44, 48, 149, 153, 157, 161)
+_CANDIDATES_5GHZ = (36, 40, 44, 48, 52, 56, 60, 64, 100, 104, 108, 112, 116, 120, 124, 128, 149, 153, 157, 161)
+_CANDIDATES_5GHZ_NON_DFS = (36, 40, 44, 48, 149, 153, 157, 161)
+_CANDIDATES_6GHZ = (5, 21, 37, 53, 69, 85, 101, 117, 133, 149, 165, 181, 197, 213)
 
 _NO_INTERFACE_MARKERS = (
     "no wireless interface",
     "wireless autoconfig service",
     "系统上没有无线接口",
+    "sistemde kablosuz arabirim yok",
 )
-
-
-def _decode_bytes(raw: bytes) -> str:
-    for enc in _ENCODINGS:
-        try:
-            return raw.decode(enc)
-        except UnicodeDecodeError:
-            continue
-    return raw.decode("utf-8", errors="replace")
 
 
 def _infer_band(raw_band: str | None, channel: int | None) -> str | None:
@@ -69,6 +66,19 @@ def _infer_band(raw_band: str | None, channel: int | None) -> str | None:
     return None
 
 
+def _estimate_ap_width_mhz(band: str | None, radio_type: str | None) -> int:
+    rt = (radio_type or "").lower()
+    if band == "2.4 GHz":
+        return 20
+    if band == "6 GHz":
+        return 160 if "802.11be" in rt else 80
+    if "802.11ax" in rt or "802.11ac" in rt or "802.11be" in rt:
+        return 80
+    if "802.11n" in rt:
+        return 40
+    return 20
+
+
 def _parse_int(value: str) -> int | None:
     match = re.search(r"(\d+)", value)
     if not match:
@@ -80,7 +90,7 @@ def _parse_int(value: str) -> int | None:
 
 
 def parse_channel_scan(output: str) -> list[dict[str, Any]]:
-    """Parse `netsh wlan show networks mode=bssid` into a list of AP/BSSID dicts."""
+    """Parse `netsh wlan show networks mode=bssid` into normalized AP/BSSID dicts."""
     networks: list[dict[str, Any]] = []
     current_ssid = ""
     current_entry: dict[str, Any] | None = None
@@ -89,7 +99,11 @@ def parse_channel_scan(output: str) -> list[dict[str, Any]]:
     def _flush() -> None:
         nonlocal current_entry, current_raw_band
         if current_entry is not None:
-            current_entry["band"] = _infer_band(current_raw_band, current_entry["channel"])
+            band = _infer_band(current_raw_band, current_entry["channel"])
+            current_entry["band"] = band
+            sig = current_entry["signal_pct"]
+            current_entry["est_rssi_dbm"] = round(sig / 2 - 100) if sig is not None else -85
+            current_entry["width_mhz"] = _estimate_ap_width_mhz(band, current_entry["radio_type"])
             networks.append(current_entry)
             current_entry = None
             current_raw_band = None
@@ -143,8 +157,26 @@ def parse_channel_scan(output: str) -> list[dict[str, Any]]:
 def _pick_recommended_channel(
     other_networks: list[dict[str, Any]],
     current_channel: int | None,
+    current_band: str | None = None,
 ) -> int | None:
-    if current_channel is not None and 32 <= current_channel <= 177:
+    if current_band == "6 GHz" or (current_channel is not None and current_channel > 177):
+        scores_6: dict[int, float] = {}
+        for cand in _CANDIDATES_6GHZ:
+            score = 0.0
+            for net in other_networks:
+                ch = net.get("channel")
+                if net.get("band") == "6 GHz" and isinstance(ch, int) and abs(ch - cand) <= 8:
+                    weight = (net.get("signal_pct") or 50) / 100.0
+                    score += weight
+            scores_6[cand] = score
+        return min(
+            _CANDIDATES_6GHZ,
+            key=lambda ch: (round(scores_6[ch], 4), 0 if ch == current_channel else 1, ch),
+        )
+
+    if current_band == "5 GHz" or (current_channel is not None and 32 <= current_channel <= 177):
+        # Prefer non-DFS channels first when tied or clean; allow DFS if non-DFS is crowded.
+        candidates = _CANDIDATES_5GHZ_NON_DFS
         scores: dict[int, float] = {}
         for cand in _CANDIDATES_5GHZ:
             score = 0.0
@@ -154,13 +186,21 @@ def _pick_recommended_channel(
                     weight = (net.get("signal_pct") or 50) / 100.0
                     score += weight
             scores[cand] = score
-        return min(
-            _CANDIDATES_5GHZ,
+        best_non_dfs = min(
+            candidates,
             key=lambda ch: (round(scores[ch], 4), 0 if ch == current_channel else 1, ch),
         )
-
-    if current_channel is not None and current_channel > 177:
-        return None
+        if scores[best_non_dfs] <= 0.5:
+            return best_non_dfs
+        return min(
+            _CANDIDATES_5GHZ,
+            key=lambda ch: (
+                round(scores[ch], 4),
+                0 if ch in _CANDIDATES_5GHZ_NON_DFS else 1,
+                0 if ch == current_channel else 1,
+                ch,
+            ),
+        )
 
     has_24 = any(
         net.get("band") == "2.4 GHz" or (isinstance(net.get("channel"), int) and 1 <= net["channel"] <= 14)
@@ -174,7 +214,7 @@ def _pick_recommended_channel(
         score = 0.0
         for net in other_networks:
             ch = net.get("channel")
-            if not isinstance(ch, int) or not (1 <= ch <= 14):
+            if not isinstance(ch, int) or not (1 <= ch <= 14) or net.get("band") == "6 GHz":
                 continue
             dist = abs(ch - cand)
             if dist < 5:
@@ -192,20 +232,22 @@ def _pick_recommended_channel(
 def run_channel_scan(
     current_channel: int | None = None,
     current_ssid: str | None = None,
+    current_band: str | None = None,
 ) -> CheckResult:
     """Scan nearby Wi-Fi networks and compute channel overlap and recommendations."""
     t0 = time.perf_counter()
-    try:
-        proc = subprocess.run(
-            ["netsh", "wlan", "show", "networks", "mode=bssid"],
-            capture_output=True,
-            timeout=15,
-            creationflags=_CREATE_NO_WINDOW,
+    if not IS_WINDOWS:
+        return CheckResult(
+            id="channel_scan",
+            name="Channel Overlap",
+            status="skipped",
+            summary="Nearby Wi-Fi spectrum scan requires Windows netsh wlan.",
+            duration_ms=int((time.perf_counter() - t0) * 1000),
         )
-        out = _decode_bytes(proc.stdout or b"")
-        err = _decode_bytes(proc.stderr or b"")
+
+    try:
+        rc, out, err = run_command(["netsh", "wlan", "show", "networks", "mode=bssid"], timeout=15.0)
         output = out if out.strip() else err
-        rc = proc.returncode
     except FileNotFoundError:
         return CheckResult(
             id="channel_scan",
@@ -246,26 +288,37 @@ def run_channel_scan(
 
     networks = parse_channel_scan(output)
 
-    # Infer current channel from matching SSID if caller didn't supply it.
     norm_ssid = current_ssid.strip().lower() if current_ssid else None
     if current_channel is None and norm_ssid:
         matching = [
-            n for n in networks
+            n
+            for n in networks
             if (n.get("ssid") or "").strip().lower() == norm_ssid and n.get("channel") is not None
         ]
         if matching:
             strongest = max(matching, key=lambda n: n.get("signal_pct") or 0)
             current_channel = strongest["channel"]
+            if current_band is None:
+                current_band = strongest.get("band")
 
     ch_counter: Counter[int] = Counter()
+    band_counter: Counter[str] = Counter()
     for net in networks:
         if isinstance(net.get("channel"), int):
             ch_counter[net["channel"]] += 1
+        if net.get("band"):
+            band_counter[str(net["band"])] += 1
 
     channel_counts = {str(ch): ch_counter[ch] for ch in sorted(ch_counter)}
+    band_counts = {
+        "2.4 GHz": band_counter.get("2.4 GHz", 0),
+        "5 GHz": band_counter.get("5 GHz", 0),
+        "6 GHz": band_counter.get("6 GHz", 0),
+    }
 
     other_networks = [
-        net for net in networks
+        net
+        for net in networks
         if not (norm_ssid and (net.get("ssid") or "").strip().lower() == norm_ssid)
     ]
 
@@ -276,17 +329,27 @@ def run_channel_scan(
             ch = net.get("channel")
             if not isinstance(ch, int):
                 continue
+            if current_band and net.get("band") and net.get("band") != current_band:
+                continue
             if ch == current_channel:
                 co_channel_count += 1
-            elif 1 <= current_channel <= 14 and 1 <= ch <= 14 and abs(ch - current_channel) <= 3:
+            elif (
+                (current_band in (None, "2.4 GHz"))
+                and 1 <= current_channel <= 14
+                and 1 <= ch <= 14
+                and abs(ch - current_channel) <= 3
+            ):
                 adjacent_count += 1
 
-    recommended_channel = _pick_recommended_channel(other_networks, current_channel)
+    recommended_channel = _pick_recommended_channel(other_networks, current_channel, current_band)
 
     metrics: dict[str, Any] = {
         "networks": networks,
         "channel_counts": channel_counts,
+        "band_counts": band_counts,
         "current_channel": current_channel,
+        "current_band": current_band,
+        "current_ssid": current_ssid,
         "co_channel_count": co_channel_count,
         "adjacent_count": adjacent_count,
         "recommended_channel": recommended_channel,
@@ -305,8 +368,9 @@ def run_channel_scan(
     status = "warn" if (co_channel_count >= 1 or adjacent_count >= 2) else "ok"
     details: list[str] = []
     if current_channel is not None:
+        band_txt = f" ({current_band})" if current_band else ""
         details.append(
-            f"Current channel {current_channel}: {co_channel_count} co-channel, {adjacent_count} adjacent."
+            f"Current channel {current_channel}{band_txt}: {co_channel_count} co-channel, {adjacent_count} adjacent."
         )
     if recommended_channel is not None and recommended_channel != current_channel:
         details.append(f"Suggested cleaner channel: {recommended_channel}.")

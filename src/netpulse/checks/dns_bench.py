@@ -1,18 +1,22 @@
-"""Active DNS benchmark check using raw UDP A-record queries."""
+"""Active DNS benchmark with NXDOMAIN hijack, DNSSEC, and DoH probes."""
 
 from __future__ import annotations
 
 import ipaddress
 import json
-import locale
 import random
 import re
+import secrets
 import socket
 import struct
 import subprocess
 import time
+import urllib.error
+import urllib.request
+from pathlib import Path
 from typing import Any
 
+from netpulse.checks._system import IS_WINDOWS, USER_AGENT, run_command
 from netpulse.models import CheckResult
 
 DEFAULT_PUBLIC_SERVERS: list[tuple[str, str]] = [
@@ -30,36 +34,17 @@ DEFAULT_DOMAINS: list[str] = [
     "mozilla.org",
 ]
 
-_ENCODINGS = tuple(dict.fromkeys(("utf-8", locale.getpreferredencoding(False) or "utf-8", "gb18030", "cp437")))
-_CREATE_NO_WINDOW = getattr(subprocess, "CREATE_NO_WINDOW", 0)
+_DOH_URL = "https://cloudflare-dns.com/dns-query"
 _IPV4_RE = re.compile(r"\b(?:\d{1,3}\.){3}\d{1,3}\b")
-_DNS_HEADER_RE = re.compile(r"(?:dns\s+servers|dns\s*服务器)", re.IGNORECASE)
-
-
-def _decode_output(raw: bytes | str | None) -> str:
-    if raw is None:
-        return ""
-    if isinstance(raw, str):
-        return raw
-    for enc in _ENCODINGS:
-        try:
-            return raw.decode(enc)
-        except UnicodeDecodeError:
-            continue
-    return raw.decode("utf-8", errors="replace")
+_DNS_HEADER_RE = re.compile(r"(?:dns\s+servers|dns\s*服务器|dns\s+sunucuları)", re.IGNORECASE)
 
 
 def _run_cmd(args: list[str], timeout: float = 8.0) -> str:
     try:
-        proc = subprocess.run(
-            args,
-            capture_output=True,
-            timeout=timeout,
-            creationflags=_CREATE_NO_WINDOW,
-        )
+        _, out, _ = run_command(args, timeout=timeout)
+        return out
     except (OSError, subprocess.SubprocessError):
         return ""
-    return _decode_output(proc.stdout)
 
 
 def _is_valid_ipv4(value: str) -> bool:
@@ -70,7 +55,12 @@ def _is_valid_ipv4(value: str) -> bool:
     return not addr.is_unspecified
 
 
-def build_dns_query(domain: str, tx_id: int | None = None) -> tuple[int, bytes]:
+def build_dns_query(
+    domain: str,
+    tx_id: int | None = None,
+    *,
+    dnssec_ad: bool = False,
+) -> tuple[int, bytes]:
     """Build a raw UDP DNS standard A-record query packet.
 
     Returns ``(tx_id, packet_bytes)``.
@@ -78,43 +68,38 @@ def build_dns_query(domain: str, tx_id: int | None = None) -> tuple[int, bytes]:
     cleaned = domain.strip().strip(".")
     if not cleaned:
         raise ValueError("domain must not be empty")
+    labels = cleaned.split(".")
+    if any(not lbl or len(lbl) > 63 for lbl in labels):
+        raise ValueError(f"invalid domain name: {domain!r}")
 
-    if tx_id is None:
-        tx_id = random.randint(0, 0xFFFF)
-    else:
-        tx_id &= 0xFFFF
+    qid = random.randint(0, 0xFFFF) if tx_id is None else (int(tx_id) & 0xFFFF)
+    flags = 0x0120 if dnssec_ad else 0x0100
+    header = struct.pack("!HHHHHH", qid, flags, 1, 0, 0, 0)
+    qname = b"".join(bytes([len(lbl)]) + lbl.encode("ascii") for lbl in labels) + b"\x00"
+    question = qname + struct.pack("!HH", 1, 1)  # QTYPE=A, QCLASS=IN
+    return qid, header + question
 
-    # Flags: 0x0100 = standard query, recursion desired (RD=1).
-    header = struct.pack("!HHHHHH", tx_id, 0x0100, 1, 0, 0, 0)
 
-    qname = bytearray()
-    for label in cleaned.split("."):
-        if not label:
-            raise ValueError(f"invalid empty label in domain: {domain!r}")
-        try:
-            encoded = label.encode("idna")
-        except UnicodeError:
-            encoded = label.encode("ascii", errors="ignore")
-        if not encoded or len(encoded) > 63:
-            raise ValueError(f"invalid DNS label length in domain: {domain!r}")
-        qname.append(len(encoded))
-        qname.extend(encoded)
-    qname.append(0)
-
-    question = bytes(qname) + struct.pack("!HH", 1, 1)  # QTYPE=A, QCLASS=IN
-    return tx_id, header + question
+def parse_dns_header(data: bytes, expected_tx_id: int) -> dict[str, Any] | None:
+    """Parse a DNS response header matching `expected_tx_id`."""
+    if len(data) < 12:
+        return None
+    tx_id, flags, _qdcount, ancount, _nscount, _arcount = struct.unpack("!HHHHHH", data[:12])
+    if tx_id != (expected_tx_id & 0xFFFF):
+        return None
+    if not (flags & 0x8000):
+        return None
+    return {
+        "rcode": flags & 0x000F,
+        "ancount": ancount,
+        "ad": bool(flags & 0x0020),
+    }
 
 
 def parse_dns_response(data: bytes, expected_tx_id: int) -> bool:
-    """Validate that ``data`` is a successful DNS response matching ``expected_tx_id``."""
-    if len(data) < 12:
-        return False
-    tx_id, flags, _qdcount, _ancount, _nscount, _arcount = struct.unpack("!HHHHHH", data[:12])
-    if tx_id != (expected_tx_id & 0xFFFF):
-        return False
-    is_response = bool(flags & 0x8000)
-    rcode = flags & 0x000F
-    return is_response and rcode == 0
+    """Validate that `data` is a NOERROR DNS response matching `expected_tx_id`."""
+    hdr = parse_dns_header(data, expected_tx_id)
+    return hdr is not None and hdr["rcode"] == 0
 
 
 def _dedupe_ips(ips: list[str]) -> list[str]:
@@ -129,7 +114,25 @@ def _dedupe_ips(ips: list[str]) -> list[str]:
 
 
 def get_system_dns() -> list[str]:
-    """Return configured IPv4 system DNS servers, preferring active Wi-Fi/default route."""
+    """Return configured IPv4 system DNS servers across Windows and POSIX hosts."""
+    if not IS_WINDOWS:
+        resolv = Path("/etc/resolv.conf")
+        if resolv.is_file():
+            try:
+                found = []
+                for line in resolv.read_text(encoding="utf-8", errors="ignore").splitlines():
+                    stripped = line.strip()
+                    if stripped.startswith("nameserver"):
+                        parts = stripped.split()
+                        if len(parts) >= 2:
+                            found.append(parts[1])
+                ips = _dedupe_ips(found)
+                if ips:
+                    return ips
+            except OSError:
+                pass
+        return []
+
     ps_script = (
         "$ErrorActionPreference='SilentlyContinue';"
         "$ips = @();"
@@ -173,10 +176,10 @@ def get_system_dns() -> list[str]:
             if ips:
                 return ips
 
-    # Fallback: ipconfig /all (handles EN and TR labels)
+    # Fallback: ipconfig /all (handles EN, ZH, and TR labels)
     ipconfig_out = _run_cmd(["ipconfig", "/all"], timeout=8.0)
     if ipconfig_out:
-        found: list[str] = []
+        found = []
         in_dns_block = False
         for line in ipconfig_out.splitlines():
             if _DNS_HEADER_RE.search(line):
@@ -184,10 +187,7 @@ def get_system_dns() -> list[str]:
                 found.extend(_IPV4_RE.findall(line))
                 continue
             if in_dns_block:
-                if not line.strip():
-                    in_dns_block = False
-                    continue
-                if ":" in line:
+                if not line.strip() or ":" in line:
                     in_dns_block = False
                     continue
                 found.extend(_IPV4_RE.findall(line))
@@ -196,8 +196,14 @@ def get_system_dns() -> list[str]:
     return []
 
 
-def _query_udp_dns(server_ip: str, domain: str, timeout: float = 2.0) -> float | None:
-    tx_id, packet = build_dns_query(domain)
+def _query_udp_dns_raw(
+    server_ip: str,
+    domain: str,
+    timeout: float = 2.0,
+    *,
+    dnssec_ad: bool = False,
+) -> tuple[float | None, dict[str, Any] | None]:
+    tx_id, packet = build_dns_query(domain, dnssec_ad=dnssec_ad)
     deadline = time.perf_counter() + timeout
     sock = socket.socket(socket.AF_INET, socket.SOCK_DGRAM)
     try:
@@ -206,25 +212,80 @@ def _query_udp_dns(server_ip: str, domain: str, timeout: float = 2.0) -> float |
         while True:
             remaining = deadline - time.perf_counter()
             if remaining <= 0:
-                return None
+                return None, None
             sock.settimeout(remaining)
             try:
                 data, _addr = sock.recvfrom(2048)
             except (socket.timeout, OSError):
-                return None
-            if parse_dns_response(data, tx_id):
-                return (time.perf_counter() - t0) * 1000.0
+                return None, None
+            hdr = parse_dns_header(data, tx_id)
+            if hdr is not None:
+                return (time.perf_counter() - t0) * 1000.0, hdr
     except OSError:
-        return None
+        return None, None
     finally:
         sock.close()
+
+
+def _query_udp_dns(server_ip: str, domain: str, timeout: float = 2.0) -> float | None:
+    rtt, hdr = _query_udp_dns_raw(server_ip, domain, timeout=timeout)
+    if hdr is not None and hdr["rcode"] == 0:
+        return rtt
+    return None
+
+
+def _probe_nxdomain_hijack(server_ip: str) -> bool | None:
+    """Return True if resolver falsely answers A records for a random non-existent domain."""
+    fake_domain = f"np-{secrets.token_hex(8)}.invalid"
+    _rtt, hdr = _query_udp_dns_raw(server_ip, fake_domain, timeout=1.5)
+    if hdr is None:
+        return None
+    if hdr["rcode"] == 0 and hdr["ancount"] > 0:
+        return True
+    fake_com = f"np-{secrets.token_hex(10)}-nohost.com"
+    _rtt2, hdr2 = _query_udp_dns_raw(server_ip, fake_com, timeout=1.5)
+    if hdr2 is not None and hdr2["rcode"] == 0 and hdr2["ancount"] > 0:
+        return True
+    return False
+
+
+def _probe_dnssec(server_ip: str) -> bool | None:
+    """Return True if resolver sets the AD (Authenticated Data) flag on a signed domain."""
+    _rtt, hdr = _query_udp_dns_raw(server_ip, "cloudflare.com", timeout=1.8, dnssec_ad=True)
+    if hdr is None:
+        return None
+    return bool(hdr["ad"])
+
+
+def _probe_doh_ms(domain: str = "cloudflare.com", timeout: float = 2.5) -> float | None:
+    """Benchmark Cloudflare DNS-over-HTTPS (DoH) RFC 8484 wire query RTT in ms."""
+    tx_id, packet = build_dns_query(domain)
+    req = urllib.request.Request(
+        _DOH_URL,
+        data=packet,
+        method="POST",
+        headers={
+            "User-Agent": USER_AGENT,
+            "Content-Type": "application/dns-message",
+            "Accept": "application/dns-message",
+        },
+    )
+    t0 = time.perf_counter()
+    try:
+        with urllib.request.urlopen(req, timeout=timeout) as resp:
+            data = resp.read(2048)
+    except (urllib.error.URLError, TimeoutError, OSError):
+        return None
+    if parse_dns_response(data, tx_id):
+        return round((time.perf_counter() - t0) * 1000.0, 1)
+    return None
 
 
 def run_dns_bench(
     servers: list[tuple[str, str]] | None = None,
     domains: list[str] | None = None,
 ) -> CheckResult:
-    """Benchmark system DNS against public resolvers using raw UDP A-record queries."""
+    """Benchmark system DNS against public resolvers plus hijack, DNSSEC, and DoH checks."""
     t_start = time.perf_counter()
     target_domains = list(domains) if domains else list(DEFAULT_DOMAINS)
 
@@ -251,7 +312,7 @@ def run_dns_bench(
         samples: list[float] = []
         failures = 0
         for domain in target_domains:
-            rtt = _query_udp_dns(ip, domain, timeout=2.0)
+            rtt = _query_udp_dns(ip, domain, timeout=1.6)
             if rtt is None:
                 failures += 1
             else:
@@ -278,14 +339,21 @@ def run_dns_bench(
             }
         )
 
-    results.sort(key=lambda r: (r["avg_ms"] is None, r["avg_ms"] if r["avg_ms"] is not None else float("inf")))
+    results.sort(
+        key=lambda r: (r["avg_ms"] is None, r["avg_ms"] if r["avg_ms"] is not None else float("inf"))
+    )
 
     fastest = next((r for r in results if r["avg_ms"] is not None), None)
     fastest_label = fastest["label"] if fastest else None
     fastest_ip = fastest["ip"] if fastest else None
     fastest_ms = fastest["avg_ms"] if fastest else None
-
     sys_row = next((r for r in results if r["is_system"]), None)
+
+    probe_ip = system_dns or fastest_ip
+    nxdomain_hijacked = _probe_nxdomain_hijack(probe_ip) if probe_ip else None
+    dnssec_validated = _probe_dnssec(probe_ip) if probe_ip else None
+    doh_ms = _probe_doh_ms()
+
     details = [
         f"{r['label']} ({r['ip']}){' [system]' if r['is_system'] else ''}: "
         + (
@@ -295,6 +363,16 @@ def run_dns_bench(
         )
         for r in results
     ]
+    if nxdomain_hijacked is True:
+        details.append("WARNING: NXDOMAIN hijacking detected (resolver returned A records for non-existent domains).")
+    elif nxdomain_hijacked is False:
+        details.append("NXDOMAIN hijack check: clean.")
+    if dnssec_validated is True:
+        details.append("DNSSEC validation: supported (AD flag returned).")
+    elif dnssec_validated is False:
+        details.append("DNSSEC validation: not signaled by resolver.")
+    if doh_ms is not None:
+        details.append(f"Encrypted DoH (Cloudflare HTTPS): {doh_ms:.1f} ms.")
 
     if fastest is None:
         status = "fail"
@@ -314,6 +392,9 @@ def run_dns_bench(
                 elif sys_row["failures"] >= 2:
                     status = "warn"
                     summary += f"; System DNS ({sys_row['ip']}) had {sys_row['failures']} failures."
+        if nxdomain_hijacked is True:
+            status = "warn"
+            summary += "; NXDOMAIN hijacking detected!"
 
     duration_ms = int((time.perf_counter() - t_start) * 1000)
     return CheckResult(
@@ -327,6 +408,9 @@ def run_dns_bench(
             "fastest_label": fastest_label,
             "fastest_ip": fastest_ip,
             "fastest_ms": fastest_ms,
+            "nxdomain_hijacked": nxdomain_hijacked,
+            "dnssec_validated": dnssec_validated,
+            "doh_ms": doh_ms,
         },
         duration_ms=duration_ms,
         details=details,
