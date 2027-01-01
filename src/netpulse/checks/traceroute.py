@@ -8,7 +8,7 @@ import subprocess
 import time
 from typing import Any
 
-from netpulse.checks._system import IS_WINDOWS, run_command
+from netpulse.checks._system import IS_WINDOWS, is_termux, run_command
 from netpulse.models import CheckResult
 
 _HOP_LINE_RE = re.compile(r"^\s*(\d+)\s+(.+)$")
@@ -83,18 +83,24 @@ def _exec_traceroute(target: str, max_hops: int, timeout: float) -> str:
         return out if out.strip() else err
 
     # Try POSIX traceroute first, then tracepath
+    binary_found = False
+    last_text = ""
     for cmd in (
         ["traceroute", "-n", "-m", str(max_hops), "-w", "1", "-q", "2", target],
         ["tracepath", "-n", "-m", str(max_hops), target],
     ):
         try:
             _, out, err = run_command(cmd, timeout=timeout)
+            binary_found = True
             text = out if out.strip() else err
             if text.strip():
                 return text
+            last_text = text
         except FileNotFoundError:
             continue
-    raise FileNotFoundError("No traceroute utility found")
+    if not binary_found:
+        raise FileNotFoundError("No traceroute utility found")
+    return last_text
 
 
 def run_traceroute(target: str = "1.1.1.1", max_hops: int = 12) -> CheckResult:
@@ -105,11 +111,17 @@ def run_traceroute(target: str = "1.1.1.1", max_hops: int = 12) -> CheckResult:
     try:
         output = _exec_traceroute(target, max_hops, timeout)
     except FileNotFoundError:
+        if IS_WINDOWS:
+            msg = "tracert utility is not available on this system."
+        elif is_termux():
+            msg = "traceroute is not installed — run 'pkg install traceroute' in Termux."
+        else:
+            msg = "traceroute/tracepath utility is not installed on this system."
         return CheckResult(
             id="traceroute",
             name="Traceroute",
             status="skipped",
-            summary="traceroute/tracert utility is not available on this system.",
+            summary=msg,
             metrics={"target": target, "hops": []},
             duration_ms=int((time.perf_counter() - t0) * 1000),
         )

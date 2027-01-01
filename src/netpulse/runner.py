@@ -4,7 +4,6 @@ from __future__ import annotations
 
 import importlib
 import inspect
-import platform
 import socket
 import threading
 import time
@@ -12,6 +11,7 @@ from concurrent.futures import ThreadPoolExecutor, as_completed
 from datetime import datetime, timezone
 from typing import Any, Callable
 
+from .checks._system import detect_os_label
 from .diagnosis import build_report_insights, diagnose
 from .models import CHECK_META_BY_ID, CHECK_REGISTRY_META, CheckResult, DiagnosticReport
 
@@ -268,7 +268,7 @@ def run_diagnostics(
 
     timestamp = datetime.now(timezone.utc).replace(microsecond=0).isoformat()
     hostname = socket.gethostname()
-    os_info = f"{platform.system()} {platform.release()} ({platform.version()})"
+    os_info = detect_os_label()
 
     report = DiagnosticReport(
         timestamp=timestamp,

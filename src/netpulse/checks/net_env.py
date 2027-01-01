@@ -9,7 +9,7 @@ import time
 from concurrent.futures import ThreadPoolExecutor
 from typing import Any
 
-from netpulse.checks._system import IS_WINDOWS, run_command
+from netpulse.checks._system import IS_MACOS, IS_WINDOWS, run_command
 from netpulse.checks.speed_test import fetch_cloudflare_trace
 from netpulse.checks.traceroute import classify_ip_scope, parse_traceroute
 from netpulse.models import CheckResult
@@ -134,11 +134,12 @@ def analyze_nat(
 
 def probe_df_ping(target: str, payload_size: int) -> bool | None:
     """Send one Don't-Fragment ICMP ping. Returns True (ok), False (fragmented/dropped), or None (unavailable)."""
-    cmd = (
-        ["ping", "-n", "1", "-f", "-l", str(payload_size), "-w", "900", target]
-        if IS_WINDOWS
-        else ["ping", "-c", "1", "-M", "do", "-s", str(payload_size), "-W", "1", target]
-    )
+    if IS_WINDOWS:
+        cmd = ["ping", "-n", "1", "-f", "-l", str(payload_size), "-w", "900", target]
+    elif IS_MACOS:
+        cmd = ["ping", "-c", "1", "-D", "-s", str(payload_size), "-W", "900", target]
+    else:
+        cmd = ["ping", "-c", "1", "-M", "do", "-s", str(payload_size), "-W", "1", target]
     try:
         rc, out, err = run_command(cmd, timeout=3.0)
     except FileNotFoundError:

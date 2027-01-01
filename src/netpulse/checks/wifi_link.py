@@ -1,14 +1,23 @@
-"""Wi-Fi link quality probe using `netsh wlan show interfaces` (with Linux fallback)."""
+"""Wi-Fi link quality probe for Windows, Linux, macOS, and Android Termux."""
 
 from __future__ import annotations
 
+import json
 import re
 import subprocess
 import time
 from pathlib import Path
 from typing import Any
 
-from netpulse.checks._system import IS_WINDOWS, run_command
+from netpulse.checks._system import (
+    IS_LINUX,
+    IS_MACOS,
+    IS_WINDOWS,
+    freq_mhz_to_band_channel,
+    is_termux,
+    rssi_dbm_to_pct,
+    run_command,
+)
 from netpulse.models import CheckResult
 
 _KEY_MAP: dict[str, str] = {
@@ -299,8 +308,393 @@ def parse_wifi_interface(output: str) -> dict[str, Any]:
     return _finalize_block(chosen)
 
 
+_NMCLI_ACTIVE_MARKERS = frozenset({"yes", "evet", "是", "*", "true"})
+_MACOS_SEC_MAP: dict[str, str] = {
+    "spairport_security_mode_none": "Open",
+    "spairport_security_mode_wep": "WEP",
+    "spairport_security_mode_wpa_personal": "WPA-Personal",
+    "spairport_security_mode_wpa2_personal": "WPA2-Personal",
+    "spairport_security_mode_wpa2_enterprise": "WPA2-Enterprise",
+    "spairport_security_mode_wpa3_personal": "WPA3-Personal",
+    "spairport_security_mode_wpa3_transition": "WPA2/WPA3-Personal",
+    "spairport_security_mode_wpa3_enterprise": "WPA3-Enterprise",
+    "spairport_security_mode_wpa2_wpa3_personal": "WPA2/WPA3-Personal",
+}
+
+
+def _split_nmcli_terse(line: str) -> list[str]:
+    return [part.replace(r"\:", ":").replace(r"\\", "\\") for part in re.split(r"(?<!\\):", line)]
+
+
+def _normalize_macos_security(raw: str | None) -> str | None:
+    if not raw:
+        return None
+    low = raw.strip().lower()
+    if low in _MACOS_SEC_MAP:
+        return _MACOS_SEC_MAP[low]
+    cleaned = re.sub(r"^spairport_security_mode_", "", low).replace("_", " ").strip()
+    return cleaned.upper() if cleaned in ("wpa", "wpa2", "wpa3", "wep") else cleaned.title() if cleaned else None
+
+
+def _parse_macos_channel_str(raw: Any) -> tuple[int | None, str | None, int | None]:
+    if raw is None:
+        return None, None, None
+    text = str(raw).strip()
+    ch = _parse_int(text)
+    band: str | None = None
+    width: int | None = None
+    low = text.lower()
+    if "6ghz" in low or "6 ghz" in low:
+        band = "6 GHz"
+    elif "5ghz" in low or "5 ghz" in low:
+        band = "5 GHz"
+    elif "2.4ghz" in low or "2.4 ghz" in low:
+        band = "2.4 GHz"
+    elif ch is not None:
+        band = _infer_band(None, ch)
+    wm = re.search(r"(\d{2,3})\s*mhz", low)
+    if wm:
+        try:
+            width = int(wm.group(1))
+        except ValueError:
+            width = None
+    return ch, band, width
+
+
+def parse_termux_wifi_connection(raw_json: str) -> dict[str, Any] | None:
+    """Parse `termux-wifi-connectioninfo` JSON into normalized wifi_link metrics."""
+    try:
+        data = json.loads(raw_json)
+    except (json.JSONDecodeError, TypeError):
+        return None
+    if not isinstance(data, dict):
+        return None
+
+    supplicant = str(data.get("supplicant_state") or "").upper()
+    if supplicant in ("DISCONNECTED", "INACTIVE", "INTERFACE_DISABLED", "UNINITIALIZED"):
+        return None
+    bssid = data.get("bssid")
+    raw_ssid = data.get("ssid")
+    freq = data.get("frequency_mhz")
+    if not bssid and not raw_ssid and not freq:
+        return None
+
+    ssid_str = str(raw_ssid).strip() if raw_ssid is not None else ""
+    if not ssid_str or ssid_str.lower() in ("<unknown ssid>", "0x", "null"):
+        ssid: str | None = None
+    else:
+        ssid = ssid_str.strip('"')
+
+    band, channel = freq_mhz_to_band_channel(freq)
+    rssi_raw = data.get("rssi")
+    try:
+        rssi = int(round(float(rssi_raw))) if rssi_raw is not None and int(rssi_raw) > -127 else None
+    except (TypeError, ValueError):
+        rssi = None
+    sig_pct = rssi_dbm_to_pct(rssi)
+
+    speed_raw = data.get("link_speed_mbps")
+    try:
+        speed = float(speed_raw) if speed_raw is not None and float(speed_raw) > 0 else None
+    except (TypeError, ValueError):
+        speed = None
+
+    radio_type: str | None = None
+    wifi_gen: str | None = None
+    if band == "6 GHz":
+        radio_type = "802.11ax"
+        wifi_gen = "Wi-Fi 6E"
+    elif speed is not None and speed >= 1100:
+        radio_type = "802.11ax"
+        wifi_gen = "Wi-Fi 6"
+    elif band == "5 GHz" and speed is not None and speed >= 400:
+        radio_type = "802.11ac"
+        wifi_gen = "Wi-Fi 5"
+
+    return {
+        "adapter": "wlan0 (Termux)",
+        "state": "connected",
+        "ssid": ssid,
+        "bssid": str(bssid).strip() if bssid and str(bssid) != "02:00:00:00:00:00" else None,
+        "radio_type": radio_type,
+        "wifi_gen": wifi_gen,
+        "auth": None,
+        "band": band,
+        "channel": channel,
+        "est_width_mhz": _infer_width_mhz(radio_type, band, speed, speed),
+        "rx_mbps": speed,
+        "tx_mbps": speed,
+        "signal_pct": sig_pct,
+        "est_rssi_dbm": rssi,
+    }
+
+
+def parse_macos_wifi_profiler(raw_json: str) -> dict[str, Any] | None:
+    """Parse `system_profiler SPAirPortDataType -json` output into normalized wifi_link metrics."""
+    try:
+        root = json.loads(raw_json)
+    except (json.JSONDecodeError, TypeError):
+        return None
+    if not isinstance(root, dict):
+        return None
+
+    sections = root.get("SPAirPortDataType")
+    if not isinstance(sections, list):
+        return None
+
+    for sec in sections:
+        if not isinstance(sec, dict):
+            continue
+        ifaces = sec.get("spairport_airport_interfaces")
+        if not isinstance(ifaces, list):
+            continue
+        for iface in ifaces:
+            if not isinstance(iface, dict):
+                continue
+            cur = iface.get("spairport_current_network_information")
+            if not isinstance(cur, dict):
+                continue
+            name_raw = str(cur.get("_name") or "").strip()
+            ssid = None if not name_raw or name_raw.lower() == "<redacted>" else name_raw
+            radio_type = str(cur.get("spairport_network_phymode") or "").strip() or None
+            channel, band, width = _parse_macos_channel_str(cur.get("spairport_network_channel"))
+
+            rssi: int | None = None
+            sig_noise = cur.get("spairport_signal_noise")
+            if sig_noise is not None:
+                rm = re.search(r"(-?\d+)\s*dBm", str(sig_noise), re.IGNORECASE)
+                if rm:
+                    rssi = int(rm.group(1))
+            sig_pct = rssi_dbm_to_pct(rssi)
+
+            rate_raw = cur.get("spairport_network_rate")
+            tx_mbps = _parse_float(str(rate_raw)) if rate_raw is not None else None
+            if width is None:
+                width = _infer_width_mhz(radio_type, band, tx_mbps, tx_mbps)
+
+            return {
+                "adapter": str(iface.get("_name") or "en0"),
+                "state": "connected",
+                "ssid": ssid,
+                "bssid": str(cur.get("spairport_network_bssid")).strip() if cur.get("spairport_network_bssid") else None,
+                "radio_type": radio_type,
+                "wifi_gen": _infer_wifi_gen(radio_type),
+                "auth": _normalize_macos_security(cur.get("spairport_security_mode")),
+                "band": band,
+                "channel": channel,
+                "est_width_mhz": width,
+                "rx_mbps": tx_mbps,
+                "tx_mbps": tx_mbps,
+                "signal_pct": sig_pct,
+                "est_rssi_dbm": rssi,
+            }
+    return None
+
+
+def parse_linux_iw_link(iface: str, iw_link_out: str, iw_dev_out: str = "") -> dict[str, Any] | None:
+    """Parse `iw dev <iface> link` (plus optional `iw dev`) output into normalized wifi_link metrics."""
+    if not iw_link_out or "not connected" in iw_link_out.lower():
+        return None
+    bssid_m = re.search(r"Connected to\s+([0-9a-fA-F:]{17})", iw_link_out)
+    if not bssid_m:
+        return None
+
+    ssid_m = re.search(r"^\s*SSID:\s*(.+)$", iw_link_out, re.MULTILINE)
+    freq_m = re.search(r"^\s*freq:\s*([\d.]+)", iw_link_out, re.MULTILINE)
+    sig_m = re.search(r"^\s*signal:\s*(-?\d+(?:\.\d+)?)\s*dBm", iw_link_out, re.MULTILINE)
+    rx_m = re.search(r"^\s*rx bitrate:\s*([\d.]+)\s*MBit/s(.*)$", iw_link_out, re.MULTILINE | re.IGNORECASE)
+    tx_m = re.search(r"^\s*tx bitrate:\s*([\d.]+)\s*MBit/s(.*)$", iw_link_out, re.MULTILINE | re.IGNORECASE)
+
+    freq = float(freq_m.group(1)) if freq_m else None
+    band, channel = freq_mhz_to_band_channel(freq)
+    rssi = int(round(float(sig_m.group(1)))) if sig_m else None
+    sig_pct = rssi_dbm_to_pct(rssi)
+    rx_mbps = float(rx_m.group(1)) if rx_m else None
+    tx_mbps = float(tx_m.group(1)) if tx_m else None
+
+    rate_flags = f"{rx_m.group(2) if rx_m else ''} {tx_m.group(2) if tx_m else ''}"
+    radio_type: str | None = None
+    if re.search(r"\bEHT\b", rate_flags):
+        radio_type = "802.11be"
+    elif re.search(r"\bHE\b", rate_flags):
+        radio_type = "802.11ax"
+    elif re.search(r"\bVHT\b", rate_flags):
+        radio_type = "802.11ac"
+    elif re.search(r"\bHT\b", rate_flags):
+        radio_type = "802.11n"
+
+    width: int | None = None
+    wm_link = re.search(r"\b(20|40|80|160|320)MHz\b", rate_flags, re.IGNORECASE)
+    if wm_link:
+        width = int(wm_link.group(1))
+    elif iw_dev_out:
+        wm_dev = re.search(r"\bwidth:\s*(\d+)\s*MHz", iw_dev_out, re.IGNORECASE)
+        if wm_dev:
+            width = int(wm_dev.group(1))
+    if width is None:
+        width = _infer_width_mhz(radio_type, band, rx_mbps, tx_mbps)
+
+    wifi_gen = _infer_wifi_gen(radio_type)
+    if wifi_gen == "Wi-Fi 6" and band == "6 GHz":
+        wifi_gen = "Wi-Fi 6E"
+
+    return {
+        "adapter": iface,
+        "state": "connected",
+        "ssid": ssid_m.group(1).strip() if ssid_m else None,
+        "bssid": bssid_m.group(1).lower(),
+        "radio_type": radio_type,
+        "wifi_gen": wifi_gen,
+        "auth": None,
+        "band": band,
+        "channel": channel,
+        "est_width_mhz": width,
+        "rx_mbps": rx_mbps,
+        "tx_mbps": tx_mbps,
+        "signal_pct": sig_pct,
+        "est_rssi_dbm": rssi,
+    }
+
+
+def parse_nmcli_wifi_active(nmcli_out: str) -> dict[str, Any] | None:
+    """Parse `nmcli -t -f ACTIVE,SSID,BSSID,CHAN,FREQ,RATE,SIGNAL,SECURITY,DEVICE dev wifi`."""
+    for raw_line in nmcli_out.splitlines():
+        line = raw_line.strip()
+        if not line:
+            continue
+        cols = _split_nmcli_terse(line)
+        if len(cols) < 8:
+            continue
+        if cols[0].strip().lower() not in _NMCLI_ACTIVE_MARKERS:
+            continue
+        ssid = cols[1].strip() or None
+        bssid = cols[2].strip().lower() or None
+        channel = _parse_int(cols[3])
+        freq_mhz = _parse_float(cols[4])
+        band, freq_ch = freq_mhz_to_band_channel(freq_mhz)
+        if channel is None:
+            channel = freq_ch
+        if band is None:
+            band = _infer_band(None, channel)
+        rate = _parse_float(cols[5])
+        sig = _parse_int(cols[6])
+        sig_pct = max(0, min(100, sig)) if sig is not None else None
+        est_rssi = round(sig_pct / 2 - 100) if sig_pct is not None else None
+        auth = cols[7].strip() or None
+        device = cols[8].strip() if len(cols) >= 9 and cols[8].strip() else "wlan0"
+        return {
+            "adapter": device,
+            "state": "connected",
+            "ssid": ssid,
+            "bssid": bssid,
+            "radio_type": None,
+            "wifi_gen": None,
+            "auth": auth,
+            "band": band,
+            "channel": channel,
+            "est_width_mhz": _infer_width_mhz(None, band, rate, rate),
+            "rx_mbps": rate,
+            "tx_mbps": rate,
+            "signal_pct": sig_pct,
+            "est_rssi_dbm": est_rssi,
+        }
+    return None
+
+
+def _probe_termux_wifi() -> tuple[dict[str, Any] | None, str | None]:
+    try:
+        rc, out, err = run_command(["termux-wifi-connectioninfo"], timeout=6.0)
+    except FileNotFoundError:
+        return None, "missing_termux_api"
+    except (OSError, subprocess.SubprocessError):
+        return None, "termux_api_error"
+    if rc != 0 or not out.strip():
+        return None, "termux_api_error" if err.strip() else "disconnected"
+    parsed = parse_termux_wifi_connection(out)
+    return parsed, None if parsed else "disconnected"
+
+
+def _probe_macos_wifi() -> dict[str, Any] | None:
+    try:
+        rc, out, _ = run_command(["system_profiler", "SPAirPortDataType", "-json"], timeout=15.0)
+    except (OSError, subprocess.SubprocessError):
+        return None
+    if rc != 0 or not out.strip():
+        return None
+    return parse_macos_wifi_profiler(out)
+
+
+def _list_linux_wireless_ifaces() -> list[str]:
+    ifaces: list[str] = []
+    try:
+        rc, out, _ = run_command(["iw", "dev"], timeout=4.0)
+        if rc == 0:
+            ifaces.extend(re.findall(r"^\s*Interface\s+(\S+)", out, re.MULTILINE))
+    except (OSError, subprocess.SubprocessError):
+        pass
+    net_dir = Path("/sys/class/net")
+    if net_dir.is_dir():
+        try:
+            for entry in sorted(net_dir.iterdir()):
+                if (entry / "wireless").exists() and entry.name not in ifaces:
+                    ifaces.append(entry.name)
+        except OSError:
+            pass
+    return ifaces
+
+
 def _probe_linux_wifi() -> dict[str, Any] | None:
-    """Lightweight fallback reading /proc/net/wireless and iwgetid on Linux."""
+    """Query Linux Wi-Fi link via `iw`, `nmcli`, and `/proc/net/wireless` fallback."""
+    iw_data: dict[str, Any] | None = None
+    iw_dev_out = ""
+    try:
+        rc, out, _ = run_command(["iw", "dev"], timeout=4.0)
+        if rc == 0:
+            iw_dev_out = out
+    except (OSError, subprocess.SubprocessError):
+        pass
+
+    for iface in _list_linux_wireless_ifaces():
+        try:
+            rc, link_out, _ = run_command(["iw", "dev", iface, "link"], timeout=4.0)
+            if rc == 0:
+                parsed = parse_linux_iw_link(iface, link_out, iw_dev_out)
+                if parsed is not None:
+                    iw_data = parsed
+                    break
+        except (OSError, subprocess.SubprocessError):
+            continue
+
+    nmcli_data: dict[str, Any] | None = None
+    try:
+        rc, nm_out, _ = run_command(
+            [
+                "nmcli",
+                "-t",
+                "-f",
+                "ACTIVE,SSID,BSSID,CHAN,FREQ,RATE,SIGNAL,SECURITY,DEVICE",
+                "dev",
+                "wifi",
+            ],
+            timeout=6.0,
+        )
+        if rc == 0 and nm_out.strip():
+            nmcli_data = parse_nmcli_wifi_active(nm_out)
+    except (OSError, subprocess.SubprocessError):
+        pass
+
+    if iw_data is not None and nmcli_data is not None:
+        merged = dict(iw_data)
+        for key in ("ssid", "bssid", "auth", "band", "channel", "est_width_mhz", "rx_mbps", "tx_mbps"):
+            if merged.get(key) is None and nmcli_data.get(key) is not None:
+                merged[key] = nmcli_data[key]
+        return merged
+    if iw_data is not None:
+        return iw_data
+    if nmcli_data is not None:
+        return nmcli_data
+
+    # Lightweight fallback reading /proc/net/wireless and iwgetid
     wireless_path = Path("/proc/net/wireless")
     if not wireless_path.is_file():
         return None
@@ -320,7 +714,7 @@ def _probe_linux_wifi() -> dict[str, Any] | None:
             rssi = int(float(parts[2].rstrip(".")))
         except ValueError:
             rssi = None
-        sig_pct = max(0, min(100, int(round((rssi + 100) * 2)))) if rssi is not None else None
+        sig_pct = rssi_dbm_to_pct(rssi)
         ssid: str | None = None
         try:
             rc, out, _ = run_command(["iwgetid", iface, "-r"], timeout=3.0)
@@ -399,16 +793,60 @@ def run_wifi_link() -> CheckResult:
     """Inspect active Wi-Fi adapter, band, channel, width, signal, and link rates."""
     t0 = time.perf_counter()
     if not IS_WINDOWS:
-        linux_metrics = _probe_linux_wifi()
-        duration_ms = int((time.perf_counter() - t0) * 1000)
-        if linux_metrics is not None:
-            return _build_result_from_metrics(linux_metrics, duration_ms)
+        if is_termux():
+            termux_metrics, reason = _probe_termux_wifi()
+            duration_ms = int((time.perf_counter() - t0) * 1000)
+            if termux_metrics is not None:
+                return _build_result_from_metrics(termux_metrics, duration_ms)
+            if reason == "missing_termux_api":
+                summary = (
+                    "Install Termux:API app and 'pkg install termux-api' "
+                    "(with Location permission) for Wi-Fi telemetry on Android."
+                )
+            elif reason == "disconnected":
+                summary = "Wi-Fi is disconnected or using mobile data."
+            else:
+                summary = "Could not query termux-wifi-connectioninfo (check Termux:API & Location permission)."
+            return CheckResult(
+                id="wifi_link",
+                name="Wi-Fi Link",
+                status="skipped",
+                summary=summary,
+                duration_ms=duration_ms,
+            )
+
+        if IS_MACOS:
+            mac_metrics = _probe_macos_wifi()
+            duration_ms = int((time.perf_counter() - t0) * 1000)
+            if mac_metrics is not None:
+                return _build_result_from_metrics(mac_metrics, duration_ms)
+            return CheckResult(
+                id="wifi_link",
+                name="Wi-Fi Link",
+                status="skipped",
+                summary="No active Wi-Fi connection reported by system_profiler.",
+                duration_ms=duration_ms,
+            )
+
+        if IS_LINUX:
+            linux_metrics = _probe_linux_wifi()
+            duration_ms = int((time.perf_counter() - t0) * 1000)
+            if linux_metrics is not None:
+                return _build_result_from_metrics(linux_metrics, duration_ms)
+            return CheckResult(
+                id="wifi_link",
+                name="Wi-Fi Link",
+                status="skipped",
+                summary="No active Wi-Fi interface detected (Ethernet or missing iw/nmcli).",
+                duration_ms=duration_ms,
+            )
+
         return CheckResult(
             id="wifi_link",
             name="Wi-Fi Link",
             status="skipped",
-            summary="No active Wi-Fi interface detected (Ethernet or non-Windows host).",
-            duration_ms=duration_ms,
+            summary="Wi-Fi telemetry is not supported on this platform.",
+            duration_ms=int((time.perf_counter() - t0) * 1000),
         )
 
     try:

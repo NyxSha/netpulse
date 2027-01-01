@@ -5,12 +5,14 @@ from __future__ import annotations
 import ipaddress
 import math
 import re
+import socket
 import subprocess
 import time
 from concurrent.futures import ThreadPoolExecutor
+from pathlib import Path
 from typing import Any
 
-from netpulse.checks._system import IS_WINDOWS, run_command
+from netpulse.checks._system import IS_MACOS, IS_WINDOWS, is_termux, run_command, tcp_connect_rtt_ms
 from netpulse.models import CheckResult
 
 _RTT_LABELED_RE = re.compile(r"(?:time|时间|süre|zaman)\s*[=<]\s*(\d+(?:[.,]\d+)?)\s*ms", re.IGNORECASE)
@@ -67,18 +69,38 @@ def _percentile(sorted_vals: list[float], pct: float) -> float:
     return sorted_vals[low] + (sorted_vals[high] - sorted_vals[low]) * weight
 
 
+def parse_proc_net_route(text: str) -> str | None:
+    """Parse Linux/Android `/proc/net/route` and return the default IPv4 gateway if readable."""
+    for line in text.splitlines()[1:]:
+        parts = line.split()
+        if len(parts) < 3:
+            continue
+        dest_hex, gw_hex = parts[1], parts[2]
+        if dest_hex != "00000000" or gw_hex == "00000000" or len(gw_hex) != 8:
+            continue
+        try:
+            octets = [str(int(gw_hex[i : i + 2], 16)) for i in (6, 4, 2, 0)]
+            candidate = ".".join(octets)
+        except ValueError:
+            continue
+        if _is_valid_gateway_ip(candidate):
+            return candidate
+    return None
+
+
 def get_default_gateway() -> str | None:
-    """Detect the system's IPv4 default gateway across Windows and POSIX hosts."""
+    """Detect the system's IPv4 default gateway across Windows, Linux, macOS, and Termux."""
     if not IS_WINDOWS:
         # 1. Linux ip route
-        try:
-            rc, out = _run_cmd(["ip", "route", "show", "default"], timeout=5)
-            if rc == 0:
-                match = re.search(r"\bvia\s+((?:\d{1,3}\.){3}\d{1,3})\b", out)
-                if match and _is_valid_gateway_ip(match.group(1)):
-                    return match.group(1)
-        except (OSError, subprocess.TimeoutExpired):
-            pass
+        for cmd in (["ip", "route", "show", "default"], ["ip", "route", "show", "table", "all"]):
+            try:
+                rc, out = _run_cmd(cmd, timeout=5)
+                if rc == 0:
+                    match = re.search(r"\bdefault\s+via\s+((?:\d{1,3}\.){3}\d{1,3})\b", out)
+                    if match and _is_valid_gateway_ip(match.group(1)):
+                        return match.group(1)
+            except (OSError, subprocess.TimeoutExpired):
+                pass
 
         # 2. macOS / BSD route -n get default
         try:
@@ -89,6 +111,27 @@ def get_default_gateway() -> str | None:
                     return match.group(1)
         except (OSError, subprocess.TimeoutExpired):
             pass
+
+        # 3. Linux / Android /proc/net/route
+        route_path = Path("/proc/net/route")
+        if route_path.is_file():
+            try:
+                gw = parse_proc_net_route(route_path.read_text(encoding="utf-8", errors="ignore"))
+                if gw:
+                    return gw
+            except OSError:
+                pass
+
+        # 4. Android Termux getprop fallback
+        if is_termux():
+            for prop in ("dhcp.wlan0.gateway", "dhcp.eth0.gateway"):
+                try:
+                    rc, out = _run_cmd(["getprop", prop], timeout=3)
+                    val = out.strip()
+                    if rc == 0 and _is_valid_gateway_ip(val):
+                        return val
+                except (OSError, subprocess.TimeoutExpired):
+                    pass
         return None
 
     # 1. PowerShell Get-NetRoute (locale-independent)
@@ -232,31 +275,135 @@ def parse_ping_output(output: str) -> dict[str, Any]:
     }
 
 
+_ICMP_BLOCKED_MARKERS = (
+    "operation not permitted",
+    "permission denied",
+    "socket: permission",
+    "icmp open socket",
+)
+
+
+def _is_icmp_blocked(output: str) -> bool:
+    low = (output or "").lower()
+    return any(marker in low for marker in _ICMP_BLOCKED_MARKERS)
+
+
+def _is_private_target(target: str) -> bool:
+    try:
+        addr = ipaddress.IPv4Address(target.strip())
+    except ValueError:
+        return False
+    return addr.is_private or addr.is_link_local or addr.is_loopback
+
+
+def _tcp_probe_once(target: str, timeout_ms: int = 1000) -> float | None:
+    timeout_s = max(0.3, timeout_ms / 1000.0)
+    if _is_private_target(target):
+        for port in (53, 80, 443):
+            t0 = time.perf_counter()
+            sock = socket.socket(socket.AF_INET, socket.SOCK_STREAM)
+            sock.settimeout(timeout_s)
+            try:
+                sock.connect((target, port))
+                return round((time.perf_counter() - t0) * 1000.0, 2)
+            except ConnectionRefusedError:
+                return round((time.perf_counter() - t0) * 1000.0, 2)
+            except OSError:
+                continue
+            finally:
+                sock.close()
+        return None
+    return tcp_connect_rtt_ms(target, 443, timeout=timeout_s)
+
+
+def _tcp_ping_host(target: str, count: int, timeout_ms: int = 1000) -> dict[str, Any]:
+    samples_ms: list[float] = []
+    sent = max(1, count)
+    for idx in range(sent):
+        rtt = _tcp_probe_once(target, timeout_ms=timeout_ms)
+        if rtt is not None:
+            samples_ms.append(round(rtt, 2))
+        if idx + 1 < sent:
+            time.sleep(0.15)
+    received = len(samples_ms)
+    loss_pct = round(((sent - received) / sent) * 100.0, 1) if sent > 0 else 100.0
+    if samples_ms:
+        sorted_samples = sorted(samples_ms)
+        min_ms = round(sorted_samples[0], 2)
+        max_ms = round(sorted_samples[-1], 2)
+        avg_ms = round(sum(samples_ms) / len(samples_ms), 2)
+        p50_ms = round(_percentile(sorted_samples, 50.0), 2)
+        p95_ms = round(_percentile(sorted_samples, 95.0), 2)
+        if len(samples_ms) > 1:
+            diffs = [abs(samples_ms[i] - samples_ms[i - 1]) for i in range(1, len(samples_ms))]
+            jitter_ms = round(sum(diffs) / len(diffs), 2)
+            variance = sum((s - avg_ms) ** 2 for s in samples_ms) / len(samples_ms)
+            stddev_ms = round(math.sqrt(variance), 2)
+        else:
+            jitter_ms = 0.0
+            stddev_ms = 0.0
+        spike_threshold = max(20.0, avg_ms * 3.0)
+        spikes = sum(1 for s in samples_ms if s > spike_threshold)
+    else:
+        min_ms = max_ms = avg_ms = p50_ms = p95_ms = jitter_ms = stddev_ms = None
+        spikes = 0
+
+    return {
+        "target": target,
+        "sent": sent,
+        "received": received,
+        "loss_pct": max(0.0, min(100.0, loss_pct)),
+        "min_ms": min_ms,
+        "avg_ms": avg_ms,
+        "max_ms": max_ms,
+        "p50_ms": p50_ms,
+        "p95_ms": p95_ms,
+        "jitter_ms": jitter_ms,
+        "stddev_ms": stddev_ms,
+        "spikes": spikes,
+        "samples_ms": samples_ms,
+        "probe_method": "tcp",
+    }
+
+
 def _ping_host(target: str, count: int) -> dict[str, Any]:
     timeout = max(15, count * 2 + 5)
     if IS_WINDOWS:
         cmd = ["ping", "-n", str(count), "-w", "1000", target]
+    elif IS_MACOS:
+        cmd = ["ping", "-c", str(count), "-W", "1000", "-i", "0.2", target]
     else:
         cmd = ["ping", "-c", str(count), "-W", "1", "-i", "0.2", target]
-    _, out = _run_cmd(cmd, timeout=timeout)
+    try:
+        rc, out = _run_cmd(cmd, timeout=timeout)
+    except FileNotFoundError:
+        return _tcp_ping_host(target, count)
     stats = parse_ping_output(out)
+    if rc != 0 and not stats["samples_ms"] and _is_icmp_blocked(out):
+        return _tcp_ping_host(target, count)
     stats["target"] = target
     return stats
 
 
 def ping_once_rtt(target: str, timeout_ms: int = 1000) -> float | None:
-    """Send one quick ICMP ping and return RTT in ms (None on timeout/error)."""
+    """Send one quick ICMP ping (with TCP-RTT fallback if ICMP is blocked) and return RTT in ms."""
     timeout_s = max(1, int(math.ceil(timeout_ms / 1000.0)))
-    cmd = (
-        ["ping", "-n", "1", "-w", str(timeout_ms), target]
-        if IS_WINDOWS
-        else ["ping", "-c", "1", "-W", str(timeout_s), target]
-    )
+    if IS_WINDOWS:
+        cmd = ["ping", "-n", "1", "-w", str(timeout_ms), target]
+    elif IS_MACOS:
+        cmd = ["ping", "-c", "1", "-W", str(timeout_ms), target]
+    else:
+        cmd = ["ping", "-c", "1", "-W", str(timeout_s), target]
     try:
-        rc, out, _ = run_command(cmd, timeout=max(2.0, timeout_ms / 1000.0 + 1.5))
+        rc, out, err = run_command(cmd, timeout=max(2.0, timeout_ms / 1000.0 + 1.5))
+    except FileNotFoundError:
+        return _tcp_probe_once(target, timeout_ms=timeout_ms)
     except (OSError, subprocess.SubprocessError):
         return None
+    combined = out if out.strip() else err
     if rc != 0:
+        if _is_icmp_blocked(combined):
+            return _tcp_probe_once(target, timeout_ms=timeout_ms)
         return None
     stats = parse_ping_output(out)
     return stats["samples_ms"][0] if stats["samples_ms"] else None

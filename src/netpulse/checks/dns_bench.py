@@ -4,6 +4,7 @@ from __future__ import annotations
 
 import ipaddress
 import json
+import os
 import random
 import re
 import secrets
@@ -16,7 +17,7 @@ import urllib.request
 from pathlib import Path
 from typing import Any
 
-from netpulse.checks._system import IS_WINDOWS, USER_AGENT, run_command
+from netpulse.checks._system import IS_MACOS, IS_WINDOWS, USER_AGENT, is_termux, run_command
 from netpulse.models import CheckResult
 
 DEFAULT_PUBLIC_SERVERS: list[tuple[str, str]] = [
@@ -113,25 +114,88 @@ def _dedupe_ips(ips: list[str]) -> list[str]:
     return result
 
 
-def get_system_dns() -> list[str]:
-    """Return configured IPv4 system DNS servers across Windows and POSIX hosts."""
-    if not IS_WINDOWS:
-        resolv = Path("/etc/resolv.conf")
-        if resolv.is_file():
-            try:
-                found = []
-                for line in resolv.read_text(encoding="utf-8", errors="ignore").splitlines():
-                    stripped = line.strip()
-                    if stripped.startswith("nameserver"):
-                        parts = stripped.split()
-                        if len(parts) >= 2:
-                            found.append(parts[1])
-                ips = _dedupe_ips(found)
-                if ips:
-                    return ips
-            except OSError:
-                pass
+def parse_scutil_dns(output: str) -> list[str]:
+    """Parse macOS `scutil --dns` output and return deduplicated IPv4 resolver addresses."""
+    found: list[str] = []
+    for line in output.splitlines():
+        m = re.search(r"nameserver\[\d+\]\s*:\s*((?:\d{1,3}\.){3}\d{1,3})", line)
+        if m:
+            found.append(m.group(1))
+    return _dedupe_ips(found)
+
+
+def parse_resolvectl_dns(output: str) -> list[str]:
+    """Parse Linux `resolvectl status` output to extract real upstream DNS IPs."""
+    found: list[str] = []
+    in_dns_block = False
+    for line in output.splitlines():
+        if re.search(r"(?:Current\s+DNS\s+Server|DNS\s+Servers)\s*:", line, re.IGNORECASE):
+            in_dns_block = True
+            found.extend(_IPV4_RE.findall(line.split(":", 1)[1]))
+            continue
+        if in_dns_block:
+            if ":" in line or not line.strip():
+                in_dns_block = False
+                continue
+            found.extend(_IPV4_RE.findall(line))
+    return _dedupe_ips(found)
+
+
+def _read_resolv_conf(path: Path) -> list[str]:
+    if not path.is_file():
         return []
+    try:
+        found: list[str] = []
+        for line in path.read_text(encoding="utf-8", errors="ignore").splitlines():
+            stripped = line.strip()
+            if stripped.startswith("nameserver"):
+                parts = stripped.split()
+                if len(parts) >= 2:
+                    found.append(parts[1])
+        return _dedupe_ips(found)
+    except OSError:
+        return []
+
+
+def get_system_dns() -> list[str]:
+    """Return configured IPv4 system DNS servers across Windows, Linux, macOS, and Termux."""
+    if not IS_WINDOWS:
+        if IS_MACOS:
+            sc_out = _run_cmd(["scutil", "--dns"], timeout=5.0)
+            ips = parse_scutil_dns(sc_out)
+            if ips:
+                return ips
+            return _read_resolv_conf(Path("/etc/resolv.conf"))
+
+        if is_termux():
+            prefix = os.environ.get("PREFIX", "/data/data/com.termux/files/usr")
+            candidates: list[str] = []
+            for p in (Path(prefix) / "etc" / "resolv.conf", Path("/etc/resolv.conf")):
+                candidates.extend(_read_resolv_conf(p))
+            for prop in ("net.dns1", "net.dns2", "dhcp.wlan0.dns1", "dhcp.wlan0.dns2"):
+                val = _run_cmd(["getprop", prop], timeout=3.0).strip()
+                if val:
+                    candidates.append(val)
+            return _dedupe_ips(candidates)
+
+        # Linux: read resolv.conf, but bypass local loopback stubs (127.0.0.53) if upstream exists
+        resolv_ips = _read_resolv_conf(Path("/etc/resolv.conf"))
+        real_resolv = [ip for ip in resolv_ips if not ip.startswith("127.")]
+        if real_resolv:
+            return real_resolv
+
+        rc_out = _run_cmd(["resolvectl", "status"], timeout=5.0)
+        rc_ips = [ip for ip in parse_resolvectl_dns(rc_out) if not ip.startswith("127.")]
+        if rc_ips:
+            return rc_ips
+
+        nm_out = _run_cmd(["nmcli", "-t", "-f", "IP4.DNS", "dev", "show"], timeout=5.0)
+        if nm_out:
+            nm_ips = [ip for ip in _dedupe_ips(_IPV4_RE.findall(nm_out)) if not ip.startswith("127.")]
+            if nm_ips:
+                return nm_ips
+
+        return resolv_ips
 
     ps_script = (
         "$ErrorActionPreference='SilentlyContinue';"

@@ -6,6 +6,7 @@ import inspect
 import json
 import mimetypes
 import queue
+import shutil
 import threading
 import time
 import uuid
@@ -18,6 +19,7 @@ from typing import Any, Callable
 from urllib.parse import parse_qs, unquote, urlparse
 
 from netpulse import __version__
+from netpulse.checks._system import is_termux, run_command
 from netpulse.exporters import export_html, export_isp_ticket, export_json, export_markdown
 from netpulse.history import HistoryDB, compare_report_dicts
 from netpulse.models import (
@@ -808,6 +810,16 @@ def create_server(
     )
 
 
+def _open_browser_url(url: str) -> None:
+    if is_termux() and shutil.which("termux-open-url"):
+        try:
+            run_command(["termux-open-url", url], timeout=4.0)
+            return
+        except (OSError, Exception):
+            pass
+    webbrowser.open(url)
+
+
 def serve_ui(
     host: str = "127.0.0.1",
     port: int = 8765,
@@ -822,7 +834,7 @@ def serve_ui(
     print("Press Ctrl+C to stop.")
 
     if open_browser:
-        timer = threading.Timer(0.35, webbrowser.open, args=(url,))
+        timer = threading.Timer(0.35, _open_browser_url, args=(url,))
         timer.daemon = True
         timer.start()
 

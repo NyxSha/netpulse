@@ -2,7 +2,7 @@
 
 [![CI](https://github.com/NyxSha/netpulse/actions/workflows/ci.yml/badge.svg)](https://github.com/NyxSha/netpulse/actions/workflows/ci.yml)
 ![Python 3.10+](https://img.shields.io/badge/python-3.10%2B-3776ab)
-![Platform Windows | Linux](https://img.shields.io/badge/platform-Windows%2010%2F11%20%7C%20Linux-0078d4)
+![Platform Windows | Linux | macOS | Termux](https://img.shields.io/badge/platform-Windows%20%7C%20Linux%20%7C%20macOS%20%7C%20Termux-0078d4)
 ![Dependencies None](https://img.shields.io/badge/dependencies-zero-10b981)
 ![License MIT](https://img.shields.io/badge/license-MIT-blue)
 
@@ -19,11 +19,11 @@ NetPulse pinpoints *where* your internet slows down — separating Wi-Fi radio/l
 ## Highlights in v0.2.0
 
 - **100% Zero Runtime Dependencies** — Python 3.10+ stdlib + vanilla HTML/CSS/JS/SVG. No npm, no Electron, no external trackers or CDNs.
-- **Precision Web Dashboard** — 3 views (**Diagnose**, **Live Monitor**, **History & Compare**), Dark & Light themes, **EN / TR / 中文** switcher, interactive SVG tooltips, and one-click **Redact** privacy shield.
-- **4-Node Path Topology & Workload Readiness** — Visualizes `This PC ──▶ Home Router ──▶ ISP / NAT Edge ──▶ Internet & DNS`, computes **Responsiveness / Stability / Throughput** sub-scores, and grades **Gaming**, **Video Calls**, **4K Video**, and **Cloud & Dev**.
+- **Cross-Platform (Windows · Linux · macOS · Termux)** — Full native adapters for Windows (`netsh` EN/TR/ZH), Linux (`iw`/`nmcli`/`resolvectl`/`ss`), macOS (`system_profiler`/`scutil`/`netstat`/`lsof`/`ping -D`), and unrooted Android Termux (`termux-api`, TCP-RTT fallback, `termux-open-url`).
+- **Workbench Web Dashboard** — 3 views (**Diagnose**, **Live Monitor**, **History & Compare**), neutral Dark & Light themes, **EN / TR / 中文** switcher, 6-cell stat ledger, 4-row path ledger, horizontal sub-score bars, and one-click **Redact** privacy shield.
 - **Bidirectional Bufferbloat + Culprit Segment + SQM Calculator** — Measures idle vs. **Download** and **Upload** loaded RTT against both your router and `1.1.1.1`, attributes blame (*Local Wi-Fi/Router* vs. *ISP Modem/WAN*), and calculates exact `90%` SQM shaping rates.
-- **True RF Channel Spectrum SVG** — Plots overlapping 2.4 / 5 / 6 GHz AP bell curves scaled by channel width and RSSI (dBm), fixing 6 GHz channel disambiguation and multi-adapter parsing.
-- **Dual-Stack IPv6, NAT & Path MTU Probe (`net_env`)** — Detects IPv4/IPv6 reachability, CGNAT (`100.64.0.0/10`), Double NAT, and Path MTU black holes.
+- **Collision-Free RF Channel Spectrum SVG** — Plots overlapping 2.4 / 5 / 6 GHz AP bell curves scaled by channel width and RSSI (dBm) with staggered peak labels and interactive tooltips.
+- **Dual-Stack IPv6, NAT & Path MTU Probe (`net_env`)** — Detects IPv4/IPv6 reachability, CGNAT (`100.64.0.0/10`), Double NAT, and cross-platform DF Path MTU black holes.
 - **DNS Integrity Checks** — Benchmarks UDP resolvers against **NXDOMAIN hijacking**, **DNSSEC validation**, and **Cloudflare DoH**.
 - **SQLite History & Before/After Compare** — Persists runs in `~/.netpulse/history.db`, lets you pin a baseline, and displays exact metric deltas.
 - **Live Outage Black-Box Monitor (`netpulse watch`)** — Continuous gateway + internet ping tracking with automatic micro-outage and lag-burst incident logs.
@@ -50,19 +50,36 @@ NetPulse pinpoints *where* your internet slows down — separating Wi-Fi radio/l
 
 ## Installation
 
-Requires **Python 3.10+** (Windows 10/11 recommended for full Wi-Fi spectrum features; Linux fallbacks included for ping, DNS, NAT/MTU, speed, bufferbloat, and bandwidth).
+Requires **Python 3.10+** — zero pip dependencies on every platform.
 
-```powershell
+### Windows / Linux / macOS
+
+```bash
 git clone https://github.com/NyxSha/netpulse.git
 cd netpulse
 python -m pip install -e .
+```
+
+- **Windows 10/11:** Works out of the box (`netsh`, PowerShell, `tracert`).
+- **Linux:** Optional packages for full parity: `network-manager` (`nmcli`), `iw`, `iproute2` (`ss`), `traceroute`.
+- **macOS 13–15+:** Works out of the box using built-in `system_profiler`, `scutil`, `netstat`, `lsof`, `ping -D`, and `traceroute`.
+
+### Android Termux (Unrooted)
+
+Install the **Termux:API** companion app (F-Droid / Play Store) and grant Location permission for Wi-Fi & channel scanning:
+
+```bash
+pkg install python git traceroute termux-api
+git clone https://github.com/NyxSha/netpulse.git
+cd netpulse
+pip install -e .
 ```
 
 ---
 
 ## CLI Usage
 
-```powershell
+```bash
 # Run full 10-check audit in parallel stages (auto-saved to ~/.netpulse/history.db)
 netpulse run
 
@@ -91,11 +108,11 @@ Shortcuts: `netpulse wifi`, `scan`, `ping`, `bloat`, `trace`, `env`, `dns`, `spe
 
 ## Web Dashboard
 
-```powershell
+```bash
 netpulse ui --host 127.0.0.1 --port 8765
 ```
 
-- **Diagnose:** Profile pills, collapsible module selector, Cancel button mid-run, 4-node topology bar, 3 SVG arc sub-score gauges, workload readiness cards, RF spectrum band tabs, bidirectional bufferbloat + SQM calculator, and one-click **Copy ISP** / **ISP Ticket** downloads.
+- **Diagnose:** Neutral workbench header with segmented profiles, collapsible module selector, Cancel button mid-run, **6-cell stat ledger** (`Download`, `Upload`, `Idle Ping`, `Bufferbloat`, `Wi-Fi Link`, `Stack / MTU`), **4-row End-to-End Network Path** table, **Workload Readiness** grades, horizontal **sub-score bars**, collision-free RF spectrum SVG, bidirectional bufferbloat + SQM calculator, and one-click **Copy ISP** / **ISP Ticket** downloads.
 - **Live Monitor:** Real-time SSE dual-line gateway + internet chart with loss markers, `p95` / jitter / uptime KPIs, and automatic outage / lag-burst logging.
 - **History & Compare:** Score trend chart, saved SQLite runs table, baseline pinning, and structured Before vs. After delta cards.
 - **Origin Guard:** Mutating API endpoints enforce localhost/same-host `Origin` verification.
