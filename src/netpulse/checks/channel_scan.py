@@ -26,7 +26,9 @@ _BSSID_FIELD_MAP: dict[str, str] = {
     "信号": "signal_pct",
     "无线电类型": "radio_type",
     "波段": "band",
+    "频段": "band",
     "频道": "channel",
+    "信道": "channel",
 }
 
 _CANDIDATES_24GHZ = (1, 6, 11)

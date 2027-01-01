@@ -10,7 +10,7 @@
 
 **零依赖的 Windows Wi-Fi 与家庭网络瓶颈诊断工具，内置 CLI 与本地 Web 仪表盘。**
 
-NetPulse 仅使用 Python 标准库和 Windows 内置命令，快速定位网络变慢的真正原因——区分 Wi-Fi 无线电/链路速率限制、附近信道拥堵、本地路由器延迟尖峰、高负载下的缓冲膨胀（Bufferbloat）、运营商路由跃升、DNS 解析缓慢、带宽上限及后台进程占用。
+NetPulse 仅使用 Python 标准库和 Windows 内置命令，快速定位网络变慢的真正原因——区分 Wi-Fi 无线电/链路速率限制、附近信道拥堵、本地路由器延迟尖峰、高负载下的缓冲区膨胀（Bufferbloat）、运营商路由跃升、DNS 解析缓慢、带宽上限及后台进程占用。
 
 - **100% Python 标准库** — 无需第三方包，无需 Electron，无需 npm 构建。
 - **9 项专项诊断探针** — 覆盖从无线网卡到上游互联网的完整链路。
@@ -28,7 +28,7 @@ NetPulse 仅使用 Python 标准库和 Windows 内置命令，快速定位网络
 | `channel_scan` | **信道重叠** | 通过 `netsh wlan show networks mode=bssid` 扫描附近 BSSID，统计同频/邻频干扰数量并推荐最空闲信道（2.4 GHz `1/6/11` 或 5 GHz 干净信道）。 |
 | `gateway_ping` | **网关延迟与抖动** | 自动发现默认网关并测量最小/平均/最大延迟、丢包率、抖动及尖峰次数，定位本地 Wi-Fi 或路由器问题。 |
 | `internet_ping` | **互联网 Ping** | 并行探测 Cloudflare（`1.1.1.1`）和 Google（`8.8.8.8`）的延迟、抖动与丢包。 |
-| `bufferbloat` | **缓冲膨胀** | 对比 `1.1.1.1` 的空闲与下载负载 RTT 增量，给出 `A+`–`F` 响应评级。 |
+| `bufferbloat` | **缓冲区膨胀** | 对比 `1.1.1.1` 的空闲与下载负载 RTT 增量，给出 `A+`–`F` 响应评级。 |
 | `traceroute` | **路由追踪** | 运行数值化 `tracert -d`，拆分本地路由器（第 1 跳）、运营商入口（第 2 跳）及最大上游延迟跃升。 |
 | `dns_bench` | **DNS 基准测试** | 使用原生 UDP A 记录查询，对比系统 DNS 与 Cloudflare、Google、Quad9 及 AdGuard 的解析速度。 |
 | `speed_test` | **速度测试** | 通过 Cloudflare 测速端点执行轻量 HTTP 下载、上传 Mbps 及 TTFB 测量。 |
@@ -108,7 +108,7 @@ netpulse ui --host 127.0.0.1 --port 8765 --no-open
 
 Web 界面特性：
 - **内置 EN / 中文 切换开关**（默认英文，偏好保存在 `localStorage`）。
-- **实时 SSE 进度条**与内联 SVG/CSS 可视化卡片（信号条、信道柱状图、RTT 折线图、缓冲膨胀对比条、路由跃点表、DNS 对比条、测速卡片、活跃进程列表）。
+- **实时 SSE 进度条**与内联 SVG/CSS 可视化卡片（信号条、信道柱状图、RTT 折线图、缓冲区膨胀对比条、路由跃点表、DNS 对比条、测速卡片、活跃进程列表）。
 - **可选模块标签** + **快速测试** / **运行全部** 按钮。
 - **一键下载报告**（JSON、Markdown、HTML）。
 - **100% 离线资源** — 无外部字体、CDN 或追踪脚本。

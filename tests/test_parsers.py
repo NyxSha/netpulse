@@ -115,6 +115,32 @@ There is 1 interface on the system:
         self.assertAlmostEqual(parsed["tx_mbps"], 866.7)
         self.assertEqual(parsed["signal_pct"], 92)
 
+    def test_chinese_wifi_interface_compact_labels(self) -> None:
+        sample = """
+系统上有 1 个接口:
+
+    名称                   : WLAN
+    描述                   : Intel(R) Wi-Fi 6E AX211 160MHz
+    状态                   : 已连接
+    SSID                   : Office_5G
+    BSSID                  : aa:bb:cc:dd:ee:11
+    无线电类型             : 802.11ax
+    频段                   : 5 GHz
+    信道                   : 149
+    接收速率(Mbps)         : 2402
+    传输速率(Mbps)         : 1201
+    信号                   : 95%
+"""
+        parsed = parse_wifi_interface(sample)
+        self.assertEqual(parsed["adapter"], "Intel(R) Wi-Fi 6E AX211 160MHz")
+        self.assertEqual(parsed["state"], "已连接")
+        self.assertEqual(parsed["band"], "5 GHz")
+        self.assertEqual(parsed["channel"], 149)
+        self.assertEqual(parsed["rx_mbps"], 2402.0)
+        self.assertEqual(parsed["tx_mbps"], 1201.0)
+        self.assertEqual(parsed["est_width_mhz"], 160)
+        self.assertEqual(parsed["signal_pct"], 95)
+
 
 class TestChannelScanParser(unittest.TestCase):
     def test_english_multi_bssid_scan(self) -> None:

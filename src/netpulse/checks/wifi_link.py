@@ -29,12 +29,17 @@ _KEY_MAP: dict[str, str] = {
     # Simplified Chinese
     "名称": "name",
     "说明": "description",
+    "描述": "description",
     "状态": "state",
     "无线电类型": "radio_type",
     "波段": "band",
+    "频段": "band",
     "频道": "channel",
+    "信道": "channel",
     "接收速率 (mbps)": "rx_mbps",
+    "接收速率(mbps)": "rx_mbps",
     "传输速率 (mbps)": "tx_mbps",
+    "传输速率(mbps)": "tx_mbps",
     "信号": "signal_pct",
 }
 
